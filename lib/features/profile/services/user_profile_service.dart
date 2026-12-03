@@ -1,0 +1,81 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:solaterra/features/profile/models/user_profile.dart';
+
+/// Layanan penyimpanan persisten profil lokal SOLATERRA menggunakan SharedPreferences.
+class UserProfileService {
+  static const String storageKey = 'solaterra_user_profile_v1';
+
+  const UserProfileService();
+
+  Future<UserProfile> loadProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(storageKey);
+      if (raw == null || raw.trim().isEmpty) {
+        return const UserProfile();
+      }
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return UserProfile.fromJson(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {
+      // Fallback aman bila data lokal rusak.
+    }
+    return const UserProfile();
+  }
+
+  Future<UserProfile> saveProfile(UserProfile profile) async {
+    final nameError = validateDisplayName(profile.displayName);
+    if (nameError != null) {
+      throw FormatException(nameError);
+    }
+    final sanitized = profile.copyWith(
+      displayName: profile.displayName.trim(),
+      location: profile.location.trim(),
+      farmingFocus: profile.farmingFocus.trim(),
+      updatedAt: DateTime.now(),
+    );
+    final prefs = await SharedPreferences.getInstance();
+    final ok = await prefs.setString(
+      storageKey,
+      jsonEncode(sanitized.toJson()),
+    );
+    if (!ok) {
+      throw Exception('Gagal menyimpan data profil ke penyimpanan lokal.');
+    }
+    return sanitized;
+  }
+
+  static String? validateDisplayName(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return 'Nama pengguna wajib diisi.';
+    }
+    if (trimmed.length < 2) {
+      return 'Nama pengguna minimal 2 karakter.';
+    }
+    if (trimmed.length > 50) {
+      return 'Nama pengguna maksimal 50 karakter.';
+    }
+    return null;
+  }
+
+  static String? validateLocation(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.length > 60) {
+      return 'Nama lokasi maksimal 60 karakter.';
+    }
+    return null;
+  }
+
+  static String? validateFarmingFocus(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.length > 120) {
+      return 'Fokus budidaya maksimal 120 karakter.';
+    }
+    return null;
+  }
+}

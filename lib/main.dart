@@ -1,0 +1,3779 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
+import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
+import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
+import 'package:solaterra/features/cultivation_flow/pages/cultivation_flow_page.dart';
+import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
+import 'package:solaterra/features/cultivation_flow/services/cultivation_flow_evaluator.dart';
+import 'package:solaterra/features/cultivation_flow/widgets/crop_photo_widget.dart';
+import 'package:solaterra/features/plants/pages/plant_detail_page.dart';
+import 'package:solaterra/features/plants/pages/plants_catalog_page.dart';
+import 'package:solaterra/features/profile/pages/profile_page.dart';
+export 'package:solaterra/features/profile/pages/profile_page.dart';
+import 'package:solaterra/features/solacare/pages/solacare_page.dart';
+import 'package:solaterra/features/solaclimate/pages/solaclimate_page.dart';
+import 'package:solaterra/features/solafarm/pages/solafarm_page.dart';
+import 'package:solaterra/features/solagrow/pages/solagrow_redesign_page.dart';
+import 'package:solaterra/features/solaseed/pages/solaseed_page.dart';
+import 'package:solaterra/features/solasoil/pages/solasoil_page.dart';
+import 'package:solaterra/features/solaspace/pages/solaspace_page.dart';
+import 'package:solaterra/features/solaly/pages/solaly_page.dart';
+import 'package:solaterra/features/solainsight/pages/solainsight_page.dart';
+import 'package:solaterra/features/solainsight/services/dashboard_controller.dart';
+import 'package:solaterra/features/solainsight/widgets/home_info_banner.dart';
+import 'package:solaterra/features/solainsight/widgets/home_kpi_section.dart';
+import 'package:solaterra/features/solainsight/widgets/home_quick_access_section.dart';
+import 'package:solaterra/features/solainsight/widgets/home_recent_activity_section.dart';
+import 'package:solaterra/features/solainsight/widgets/home_weather_summary_card.dart';
+
+Widget buildSolaterraStagePage(CultivationStageId stage) {
+  switch (stage) {
+    case CultivationStageId.solaspace:
+      return const SolaspacePage();
+    case CultivationStageId.solaclimate:
+      return const SolaclimatePage();
+    case CultivationStageId.solaseed:
+      return const SolaseedPage();
+    case CultivationStageId.solasoil:
+      return const SolasoilPage();
+    case CultivationStageId.solagrow:
+      return const SolagrowPage();
+    case CultivationStageId.solacare:
+      return const SolacarePage();
+    case CultivationStageId.solaharvest:
+      return const SolaharvestPage();
+  }
+}
+void main() {
+  runApp(const SolaterraApp());
+}
+
+const Color forestGreen = Color(0xFF24543A);
+const Color leafGreen = Color(0xFF79A95B);
+const Color tomatoRed = Color(0xFFD94B45);
+const Color eggplantPurple = Color(0xFF80518D);
+const Color potatoGold = Color(0xFFE6C77A);
+const Color botanicalCream = Color(0xFFF4F1E7);
+
+class SolaterraApp extends StatelessWidget {
+  final DashboardController? dashboardController;
+
+  const SolaterraApp({super.key, this.dashboardController});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'SOLATERRA',
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: botanicalCream,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: forestGreen,
+          primary: forestGreen,
+          surface: botanicalCream,
+        ),
+        fontFamily: 'Roboto',
+      ),
+      home: MainNavigation(dashboardController: dashboardController),
+    );
+  }
+}
+
+class MainNavigation extends StatefulWidget {
+  final DashboardController? dashboardController;
+
+  const MainNavigation({super.key, this.dashboardController});
+
+  @override
+  State<MainNavigation> createState() => _MainNavigationState();
+}
+
+class _MainNavigationState extends State<MainNavigation> {
+  int selectedIndex = 0;
+  late final DashboardController _dashboardController;
+  late final bool _ownsDashboardController;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsDashboardController = widget.dashboardController == null;
+    _dashboardController = widget.dashboardController ?? DashboardController();
+    if (_ownsDashboardController ||
+        (!_dashboardController.hasLoadedOnce && !_dashboardController.isLoading)) {
+      _dashboardController.initialize();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsDashboardController) {
+      _dashboardController.dispose();
+    }
+    super.dispose();
+  }
+
+  void _selectTab(int index) {
+    final previousIndex = selectedIndex;
+    setState(() {
+      selectedIndex = index;
+    });
+    if (index != previousIndex && (index == 0 || index == 3)) {
+      _dashboardController.refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: selectedIndex,
+        children: [
+          HomePage(
+            controller: _dashboardController,
+            onOpenPlantsTab: () => _selectTab(1),
+            onOpenCultivationTab: () => _selectTab(2),
+            onOpenInsightTab: () => _selectTab(3),
+          ),
+          const PlantsPage(),
+          CultivationPage(
+            onOpenInsightTab: () => _selectTab(3),
+          ),
+          InsightPage(
+            controller: _dashboardController,
+            isActive: selectedIndex == 3,
+          ),
+          const ProfilePage(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white,
+        indicatorColor: leafGreen.withValues(alpha: 0.20),
+        selectedIndex: selectedIndex,
+        onDestinationSelected: _selectTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Beranda',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.eco_outlined),
+            selectedIcon: Icon(Icons.eco),
+            label: 'Tanaman',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.agriculture_outlined),
+            selectedIcon: Icon(Icons.agriculture),
+            label: 'Budidaya',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.analytics_outlined),
+            selectedIcon: Icon(Icons.analytics),
+            label: 'Insight',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profil',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================
+// BERANDA
+// =============================
+
+class HomePage extends StatefulWidget {
+  final DashboardController? controller;
+  final VoidCallback? onOpenPlantsTab;
+  final VoidCallback? onOpenCultivationTab;
+  final VoidCallback? onOpenInsightTab;
+
+  const HomePage({
+    super.key,
+    this.controller,
+    this.onOpenPlantsTab,
+    this.onOpenCultivationTab,
+    this.onOpenInsightTab,
+  });
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late final DashboardController _controller;
+  late final bool _ownsController;
+  final CultivationContextService _contextService =
+      const CultivationContextService();
+  final CultivationFlowEvaluator _flowEvaluator =
+      const CultivationFlowEvaluator();
+  CultivationContext _activeContext = const CultivationContext();
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? DashboardController();
+    if (_ownsController ||
+        (!_controller.hasLoadedOnce && !_controller.isLoading)) {
+      _controller.initialize();
+    }
+    _loadActiveContext();
+  }
+
+  Future<void> _loadActiveContext() async {
+    final ctx = await _contextService.loadContext();
+    if (!mounted) return;
+    setState(() => _activeContext = ctx);
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _openModuleAndRefresh(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
+    if (!mounted) return;
+    await Future.wait([
+      _controller.refresh(),
+      _loadActiveContext(),
+    ]);
+  }
+
+  void _openPlantProfile(SolaterraCropProfile profile) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SolaterraPlantDetailPage(
+          cropId: profile.cropId,
+          stagePageBuilder: buildSolaterraStagePage,
+        ),
+      ),
+    );
+  }
+
+  Key _shortcutKeyForStage(CultivationStageId stage) {
+    switch (stage) {
+      case CultivationStageId.solaspace:
+        return const Key('home_shortcut_solaspace');
+      case CultivationStageId.solaclimate:
+        return const Key('home_shortcut_solaclimate');
+      case CultivationStageId.solaseed:
+        return const Key('home_shortcut_solaseed');
+      case CultivationStageId.solasoil:
+        return const Key('home_shortcut_solasoil');
+      case CultivationStageId.solagrow:
+        return const Key('home_shortcut_solagrow');
+      case CultivationStageId.solacare:
+        return const Key('home_shortcut_solacare');
+      case CultivationStageId.solaharvest:
+        return const Key('home_shortcut_solaharvest');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final featuredCrops = SolaterraCropCatalog.all.take(3).toList(
+      growable: false,
+    );
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('home_solaly_fab'),
+        backgroundColor: forestGreen,
+        foregroundColor: Colors.white,
+        onPressed: () => _openModuleAndRefresh(const SolalyPage()),
+        icon: const Icon(Icons.smart_toy_outlined),
+        label: const Text('SOLALY'),
+      ),
+      body: SafeArea(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final snapshot = _controller.snapshot;
+            final flow = _flowEvaluator.evaluate(
+              snapshot: snapshot,
+              context: _activeContext,
+            );
+            final shortcuts = flow.stages
+                .map(
+                  (stage) => HomeModuleShortcut(
+                    tileKey: _shortcutKeyForStage(stage.id),
+                    label: stage.id.moduleName,
+                    caption: stage.id.shortTitle,
+                    icon: stage.id.icon,
+                    color: stage.id.color,
+                    stepNumber: stage.id.stepNumber,
+                    status: stage.status,
+                    onTap: () => _openModuleAndRefresh(
+                      buildSolaterraStagePage(stage.id),
+                    ),
+                  ),
+                )
+                .toList(growable: false);
+
+            return RefreshIndicator(
+              color: forestGreen,
+              onRefresh: _controller.refresh,
+              child: ListView(
+                key: const Key('home_scroll_view'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 100),
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        height: 44,
+                        width: 44,
+                        decoration: BoxDecoration(
+                          color: forestGreen,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.spa,
+                          color: Colors.white,
+                          size: 25,
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'SOLATERRA',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: forestGreen,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                            Text(
+                              'Smart Agriculture Platform',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('home_refresh_button'),
+                        tooltip: 'Muat Ulang Beranda',
+                        onPressed: _controller.isLoading
+                            ? null
+                            : _controller.refresh,
+                        icon: _controller.isLoading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: forestGreen,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.refresh_rounded,
+                                color: forestGreen,
+                                size: 23,
+                              ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Belum ada notifikasi baru.'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.notifications_none_rounded,
+                          color: forestGreen,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Selamat datang! 👋',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: forestGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Mari kelola budidaya tanamanmu hari ini.',
+                    style: TextStyle(
+                      color: Colors.black54,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // HERO CARD (ringkas agar data aktual langsung terlihat)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [forestGreen, Color(0xFF39744D)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Stack(
+                      children: [
+                        const Positioned(
+                          right: -8,
+                          bottom: -16,
+                          child: Icon(
+                            Icons.eco,
+                            size: 98,
+                            color: Color(0x3379A95B),
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Text(
+                                'SMART AGRICULTURE',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  letterSpacing: 1.2,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Grow Smarter, Harvest Better.',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                height: 1.2,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Pantau cuaca, pertumbuhan, tanah, dan hasil panen dalam satu beranda terpadu.',
+                              style: TextStyle(
+                                color: Color(0xFFDDEBDD),
+                                fontSize: 11.5,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // B. RINGKASAN CUACA (SOLACLIMATE read-only)
+                  HomeWeatherSummaryCard(
+                    latestWeather: snapshot.latestWeatherEntry,
+                    onOpenClimate: () =>
+                        _openModuleAndRefresh(const SolaclimatePage()),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // C. KPI BUDIDAYA
+                  HomeKpiSection(
+                    snapshot: snapshot,
+                    onOpenInsightTab: widget.onOpenInsightTab,
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // D. AKSES CEPAT BUDIDAYA (URUTAN 1–7 + TAHAP BERIKUTNYA)
+                  HomeQuickAccessSection(
+                    shortcuts: shortcuts,
+                    onOpenCultivationTab: widget.onOpenCultivationTab,
+                    nextStage: flow.nextRecommendedStage,
+                    completedStageCount: flow.completedCount,
+                    totalStageCount: flow.totalStages,
+                    onOpenNextStage: () => _openModuleAndRefresh(
+                      buildSolaterraStagePage(flow.nextRecommendedStage.id),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // D2. KARTU AKSES SOLA FARM (VIRTUAL FARMING JOURNEY)
+                  Material(
+                    color: const Color(0xFFEAF5EC),
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      key: const Key('home_open_solafarm'),
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => _openModuleAndRefresh(const SolaFarmPage()),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: forestGreen.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: forestGreen,
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: const Icon(
+                                Icons.agriculture_rounded,
+                                color: Color(0xFFA7F3D0),
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'SOLA FARM',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: forestGreen,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Your Virtual Farming Journey • Simulasi & edukasi tanam',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 15,
+                              color: forestGreen,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // E. AKTIVITAS TERBARU
+                  HomeRecentActivitySection(
+                    activities: snapshot.recentActivities(5),
+                    onOpenInsightTab: widget.onOpenInsightTab,
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // F. KOMODITAS UNGGULAN
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: SectionHeader(
+                          title: 'Komoditas Unggulan',
+                          subtitle: 'Kenali tanaman Solanaceae',
+                        ),
+                      ),
+                      if (widget.onOpenPlantsTab != null)
+                        TextButton(
+                          key: const Key('home_open_plants_tab'),
+                          onPressed: widget.onOpenPlantsTab,
+                          style: TextButton.styleFrom(
+                            foregroundColor: forestGreen,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Lihat Katalog',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  for (final crop in featuredCrops)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: Key('home_commodity_${crop.displayName}'),
+                          onTap: () => _openPlantProfile(crop),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Row(
+                              children: [
+                                CropPhotoWidget(
+                                  profile: crop,
+                                  width: 62,
+                                  height: 62,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        crop.displayName,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14.5,
+                                          color: forestGreen,
+                                        ),
+                                      ),
+                                      Text(
+                                        crop.scientificName,
+                                        style: const TextStyle(
+                                          fontStyle: FontStyle.italic,
+                                          fontSize: 11.5,
+                                          color: Colors.black54,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        crop.harvestWindowLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: crop.accentColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 15,
+                                  color: Colors.black38,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  const SizedBox(height: 14),
+
+                  // G. BANNER INFORMASI KONTEKSTUAL
+                  HomeInfoBanner(snapshot: snapshot),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// =============================
+// KOMPONEN DASHBOARD
+// =============================
+
+class SectionHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const SectionHeader({
+    super.key,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: forestGreen,
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            color: Colors.black54,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class SummaryCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final String description;
+  final Color color;
+
+  const SummaryCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.description,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 25),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: const TextStyle(
+              color: forestGreen,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            style: const TextStyle(
+              color: Colors.black45,
+              fontSize: 9,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class QuickMenu extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const QuickMenu({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.color,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        Container(
+          height: 53,
+          width: 53,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(icon, color: color, size: 25),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.bold,
+            color: forestGreen,
+          ),
+        ),
+      ],
+    );
+
+    if (onTap == null) return content;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: content,
+    );
+  }
+}
+
+class PlantMiniCard extends StatelessWidget {
+  final String name;
+  final String scientific;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const PlantMiniCard({
+    super.key,
+    required this.name,
+    required this.scientific,
+    required this.icon,
+    required this.color,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final card = Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        children: [
+          Container(
+            height: 43,
+            width: 43,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: color, size: 23),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: forestGreen,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  scientific,
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.arrow_forward_ios,
+            color: forestGreen,
+            size: 14,
+          ),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: onTap == null
+          ? card
+          : Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(15),
+                onTap: onTap,
+                child: card,
+              ),
+            ),
+    );
+  }
+}
+
+// =============================
+// KATALOG TANAMAN
+// =============================
+
+
+// =============================
+// KATALOG TANAMAN INTERAKTIF
+// =============================
+
+class PlantsPage extends StatelessWidget {
+  const PlantsPage({super.key});
+
+  static List<Map<String, Object>> get plants => SolaterraCropCatalog.all
+      .map(
+        (crop) => <String, Object>{
+          'id': crop.id,
+          'name': crop.displayName,
+          'scientific': crop.scientificName,
+          'description': crop.description,
+          'character': crop.tagline,
+          'color': crop.accentColor,
+          'icon': crop.icon,
+        },
+      )
+      .toList(growable: false);
+
+  @override
+  Widget build(BuildContext context) {
+    return PlantsCatalogPage(stagePageBuilder: buildSolaterraStagePage);
+  }
+}
+
+// =============================
+// DETAIL TANAMAN
+// =============================
+
+class PlantDetailPage extends StatelessWidget {
+  final Map<String, Object> plant;
+
+  const PlantDetailPage({
+    super.key,
+    required this.plant,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = plant['color'] as Color;
+
+    return Scaffold(
+      backgroundColor: botanicalCream,
+      appBar: AppBar(
+        backgroundColor: botanicalCream,
+        foregroundColor: forestGreen,
+        title: Text(plant['name'] as String),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(23),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    plant['icon'] as IconData,
+                    size: 85,
+                    color: color,
+                  ),
+                  const SizedBox(height: 15),
+                  Text(
+                    plant['name'] as String,
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                      color: forestGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    plant['scientific'] as String,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Chip(
+                    label: Text('Keluarga Solanaceae'),
+                    backgroundColor: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            const Text(
+              'Tentang Tanaman',
+              style: TextStyle(
+                color: forestGreen,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              plant['description'] as String,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.7,
+                color: Colors.black87,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            const Text(
+              'Karakteristik Budidaya',
+              style: TextStyle(
+                color: forestGreen,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(17),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.spa,
+                    color: leafGreen,
+                    size: 25,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      plant['character'] as String,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.7,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: forestGreen,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Fitur budidaya ${plant['name']} akan dikembangkan selanjutnya.',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.agriculture),
+                label: const Text(
+                  'Mulai Budidaya',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// =============================
+// MENU BUDIDAYA
+// =============================
+
+
+class CultivationPage extends StatelessWidget {
+  final VoidCallback? onOpenInsightTab;
+
+  const CultivationPage({super.key, this.onOpenInsightTab});
+
+  @override
+  Widget build(BuildContext context) {
+    return CultivationFlowPage(
+      pageBuilder: buildSolaterraStagePage,
+      onOpenInsightTab: onOpenInsightTab,
+      onOpenSolaly: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SolalyPage()),
+        );
+      },
+    );
+  }
+}
+
+// =============================
+// SOLAGROW - MONITORING TANAMAN
+// =============================
+
+
+class GrowthEntry {
+  final DateTime recordedAt;
+  final double previousHeight;
+  final double newHeight;
+  final String note;
+
+  GrowthEntry({
+    required this.recordedAt,
+    required this.previousHeight,
+    required this.newHeight,
+    required this.note,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'recordedAt': recordedAt.toIso8601String(),
+      'previousHeight': previousHeight,
+      'newHeight': newHeight,
+      'note': note,
+    };
+  }
+
+  factory GrowthEntry.fromJson(Map<String, dynamic> json) {
+    return GrowthEntry(
+      recordedAt: DateTime.parse(json['recordedAt']),
+      previousHeight: (json['previousHeight'] as num).toDouble(),
+      newHeight: (json['newHeight'] as num).toDouble(),
+      note: json['note'] ?? '',
+    );
+  }
+}
+
+
+class HarvestRecord {
+  final String plantName;
+  final DateTime harvestDate;
+  final double weight;
+  final String note;
+
+  HarvestRecord({
+    required this.plantName,
+    required this.harvestDate,
+    required this.weight,
+    required this.note,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'plantName': plantName,
+      'harvestDate': harvestDate.toIso8601String(),
+      'weight': weight,
+      'note': note,
+    };
+  }
+
+  factory HarvestRecord.fromJson(Map<String, dynamic> json) {
+    return HarvestRecord(
+      plantName: json['plantName'],
+      harvestDate: DateTime.parse(json['harvestDate']),
+      weight: (json['weight'] as num).toDouble(),
+      note: json['note'] ?? '',
+    );
+  }
+}
+
+class PlantRecord {
+  final String name;
+  final DateTime plantingDate;
+  final double height;
+  final String note;
+  final List<GrowthEntry> history;
+
+  PlantRecord({
+    required this.name,
+    required this.plantingDate,
+    required this.height,
+    required this.note,
+    this.history = const [],
+  });
+
+  int get age => DateTime.now().difference(plantingDate).inDays;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'plantingDate': plantingDate.toIso8601String(),
+      'height': height,
+      'note': note,
+      'history': history.map((item) => item.toJson()).toList(),
+    };
+  }
+
+  factory PlantRecord.fromJson(Map<String, dynamic> json) {
+    return PlantRecord(
+      name: json['name'],
+      plantingDate: DateTime.parse(json['plantingDate']),
+      height: (json['height'] as num).toDouble(),
+      note: json['note'] ?? '',
+      history: (json['history'] as List? ?? [])
+          .map((item) => GrowthEntry.fromJson(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList(),
+    );
+  }
+}
+
+
+class SolagrowPage extends StatefulWidget {
+  const SolagrowPage({super.key});
+
+  @override
+  State<SolagrowPage> createState() => _SolagrowPageState();
+}
+
+class _SolagrowPageState extends State<SolagrowPage> {
+  @override
+  Widget build(BuildContext context) {
+    return const SolagrowRedesignPage();
+  }
+}
+
+class _LegacySolagrowPageUnused extends StatefulWidget {
+  const _LegacySolagrowPageUnused();
+
+  @override
+  State<_LegacySolagrowPageUnused> createState() =>
+      _LegacySolagrowPageUnusedState();
+}
+
+class _LegacySolagrowPageUnusedState extends State<_LegacySolagrowPageUnused> {
+  List<PlantRecord> records = [];
+List<HarvestRecord> harvestRecords = [];
+
+final FlutterLocalNotificationsPlugin notifications =
+    FlutterLocalNotificationsPlugin();
+
+@override
+void initState() {
+  super.initState();
+  loadRecords();
+  loadHarvestRecords();
+  initializeNotifications();
+}
+
+Future<void> initializeNotifications() async {
+  tz.initializeTimeZones();
+
+  const androidSettings =
+      AndroidInitializationSettings('@mipmap/ic_launcher');
+
+  const initializationSettings = InitializationSettings(
+    android: androidSettings,
+  );
+
+  await notifications.initialize(
+    settings: initializationSettings,
+  );
+
+  final androidPlugin = notifications
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+
+  await androidPlugin?.requestNotificationsPermission();
+}
+
+ Future<void> scheduleWateringReminder({
+  required int id,
+  required String plantName,
+  required int hour,
+  required int minute,
+}) async {
+  final now = tz.TZDateTime.now(tz.local);
+
+  var scheduledDate = tz.TZDateTime(
+    tz.local,
+    now.year,
+    now.month,
+    now.day,
+    hour,
+    minute,
+  );
+
+  if (!scheduledDate.isAfter(now)) {
+    scheduledDate = scheduledDate.add(
+      const Duration(days: 1),
+    );
+  }
+
+  await notifications.zonedSchedule(
+    id: id,
+    title: 'Waktunya menyiram tanaman! 🌱',
+    body: 'Jangan lupa menyiram tanaman $plantName hari ini.',
+    scheduledDate: scheduledDate,
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'watering_channel',
+        'Pengingat Penyiraman',
+        channelDescription: 'Pengingat jadwal penyiraman tanaman',
+        importance: Importance.max,
+        priority: Priority.high,
+      ),
+    ),
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    payload: plantName,
+    matchDateTimeComponents: DateTimeComponents.time,
+  );
+}
+
+Future<void> loadRecords() async {
+  final prefs = await SharedPreferences.getInstance();
+  final savedData = prefs.getString('solagrow_records');
+
+  if (savedData != null) {
+    final List<dynamic> decoded = jsonDecode(savedData);
+
+    if (!mounted) return;
+
+    setState(() {
+      records = decoded
+          .map((item) => PlantRecord.fromJson(item))
+          .toList();
+    });
+  }
+}
+
+
+Future<void> loadHarvestRecords() async {
+  final prefs = await SharedPreferences.getInstance();
+  final savedData = prefs.getString('solaharvest_records');
+
+  if (savedData != null) {
+    final List<dynamic> decoded = jsonDecode(savedData);
+
+    if (!mounted) return;
+
+    setState(() {
+      harvestRecords = decoded
+          .map((item) => HarvestRecord.fromJson(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList();
+    });
+  }
+}
+
+Future<void> saveRecords() async {
+  final prefs = await SharedPreferences.getInstance();
+
+  final encodedData = jsonEncode(
+    records.map((record) => record.toJson()).toList(),
+  );
+
+  await prefs.setString('solagrow_records', encodedData);
+}
+
+Future<void> saveHarvestRecords() async {
+  final prefs = await SharedPreferences.getInstance();
+
+  final encodedData = jsonEncode(
+    harvestRecords.map((item) => item.toJson()).toList(),
+  );
+
+  await prefs.setString('solaharvest_records', encodedData);
+}
+
+void lihatRiwayatPanen() {
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text(
+          'Riwayat Hasil Panen',
+          style: TextStyle(
+            color: forestGreen,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: forestGreen.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Total Hasil Panen',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: forestGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${harvestRecords.fold<double>(
+                        0,
+                        (total, item) => total + item.weight,
+                      ).toStringAsFixed(2)} kg',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: forestGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: harvestRecords.isEmpty
+                    ? const Text(
+                        'Belum ada hasil panen yang dicatat.',
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: harvestRecords.length,
+                        separatorBuilder: (context, index) =>
+                            const Divider(),
+                        itemBuilder: (context, index) {
+                          final item = harvestRecords[index];
+
+                          return ListTile(
+                            leading: const Icon(
+                              Icons.agriculture,
+                              color: forestGreen,
+                            ),
+                            title: Text(item.plantName),
+                            subtitle: Text(
+                              '${item.harvestDate.day}/'
+                              '${item.harvestDate.month}/'
+                              '${item.harvestDate.year}\n'
+                              '${item.note}',
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${item.weight} kg',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: forestGreen,
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.edit,
+                                    color: Colors.blue,
+                                  ),
+                                  onPressed: () {
+                                    Navigator.pop(dialogContext);
+
+                                    Future.delayed(
+                                      const Duration(milliseconds: 300),
+                                      () {
+                                        if (mounted) {
+                                          editPanen(index);
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: () {
+                                    hapusPanen(
+                                      index,
+                                      dialogContext,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+Future<void> editPanen(int index) async {
+  final item = harvestRecords[index];
+
+  final weightController = TextEditingController(
+    text: item.weight.toString(),
+  );
+  final noteController = TextEditingController(
+    text: item.note,
+  );
+
+  String selectedPlant = item.plantName;
+  DateTime selectedDate = item.harvestDate;
+
+  final result = await showDialog<HarvestRecord>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Edit Catatan Panen'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: selectedPlant,
+                    decoration: const InputDecoration(
+                      labelText: 'Pilih Tanaman',
+                    ),
+                    items: records.map((plant) {
+                      return DropdownMenuItem(
+                        value: plant.name,
+                        child: Text(plant.name),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          selectedPlant = value;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final plant = records.firstWhere(
+                        (p) => p.name == selectedPlant,
+                      );
+
+                      final pickedDate = await showDatePicker(
+                        context: dialogContext,
+                        initialDate: selectedDate,
+                        firstDate: plant.plantingDate,
+                        lastDate: DateTime.now(),
+                      );
+
+                      if (pickedDate != null) {
+                        setDialogState(() {
+                          selectedDate = pickedDate;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_month),
+                    label: Text(
+                      '${selectedDate.day}/'
+                      '${selectedDate.month}/'
+                      '${selectedDate.year}',
+                    ),
+                  ),
+                  TextField(
+                    controller: weightController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Berat Panen (kg)',
+                    ),
+                  ),
+                  TextField(
+                    controller: noteController,
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final weight = double.tryParse(
+                    weightController.text.replaceAll(',', '.'),
+                  );
+
+                  if (weight == null || weight <= 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Berat panen harus lebih dari 0!',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+
+                  Navigator.pop(
+                    dialogContext,
+                    HarvestRecord(
+                      plantName: selectedPlant,
+                      harvestDate: selectedDate,
+                      weight: weight,
+                      note: noteController.text,
+                    ),
+                  );
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  await Future.delayed(
+    const Duration(milliseconds: 300),
+  );
+
+  weightController.dispose();
+  noteController.dispose();
+
+  if (result != null) {
+    setState(() {
+      harvestRecords[index] = result;
+    });
+
+    await saveHarvestRecords();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Catatan panen berhasil diperbarui!'),
+      ),
+    );
+  }
+}
+
+Future<void> hapusPanen(
+  int index,
+  BuildContext dialogContext,
+) async {
+  final konfirmasi = await showDialog<bool>(
+    context: context,
+    builder: (confirmContext) {
+      return AlertDialog(
+        title: const Text('Hapus Catatan Panen?'),
+        content: const Text(
+          'Apakah lu yakin ingin menghapus catatan panen ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(confirmContext, false);
+            },
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.pop(confirmContext, true);
+            },
+            child: const Text('Hapus'),
+          ),
+        ],
+      );
+    },
+  );
+
+  if (konfirmasi == true) {
+    Navigator.pop(dialogContext);
+
+    setState(() {
+      harvestRecords.removeAt(index);
+    });
+
+    await saveHarvestRecords();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Catatan panen berhasil dihapus!'),
+      ),
+    );
+  }
+}
+
+Future<void> catatPanen() async {
+  if (records.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tambahkan tanaman terlebih dahulu!'),
+      ),
+    );
+    return;
+  }
+
+  final weightController = TextEditingController();
+  final noteController = TextEditingController();
+
+  String selectedPlant = records.first.name;
+  DateTime selectedDate = DateTime.now();
+
+  final result = await showDialog<HarvestRecord>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Catat Hasil Panen'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Pilih tanaman'),
+                  const SizedBox(height: 8),
+
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedPlant,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                    ),
+                    items: records.map((record) {
+                      return DropdownMenuItem<String>(
+                        value: record.name,
+                        child: Text(record.name),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          selectedPlant = value;
+                        });
+                      }
+                    },
+                  ),
+
+                  const SizedBox(height: 15),
+                  const Text('Tanggal panen'),
+
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final plant = records.firstWhere(
+                        (item) => item.name == selectedPlant,
+                      );
+
+                      final date = await showDatePicker(
+                        context: dialogContext,
+                        initialDate: selectedDate.isBefore(
+                          plant.plantingDate,
+                        ) ? plant.plantingDate : selectedDate,
+                        firstDate: plant.plantingDate,
+                        lastDate: DateTime.now(),
+                      );
+
+                      if (date != null) {
+                        setDialogState(() {
+                          selectedDate = date;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_month),
+                    label: Text(
+                      '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+                  const Text('Berat hasil panen (kg)'),
+
+                  TextField(
+                    controller: weightController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: 2.5',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+                  const Text('Catatan panen'),
+
+                  TextField(
+                    controller: noteController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: Panen pertama...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Batal'),
+              ),
+
+              ElevatedButton(
+                onPressed: () {
+                  final weight = double.tryParse(
+                    weightController.text.replaceAll(',', '.'),
+                  );
+
+                  if (weight == null || weight <= 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Masukkan berat panen yang valid!',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+
+                  Navigator.pop(
+                    dialogContext,
+                    HarvestRecord(
+                      plantName: selectedPlant,
+                      harvestDate: selectedDate,
+                      weight: weight,
+                      note: noteController.text.trim(),
+                    ),
+                  );
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+await Future.delayed(const Duration(milliseconds: 300));
+
+weightController.dispose();
+noteController.dispose();
+
+  if (result != null) {
+    setState(() {
+      harvestRecords.add(result);
+    });
+
+    await saveHarvestRecords();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Hasil panen berhasil disimpan!'),
+      ),
+    );
+  }
+}
+
+
+Future<void> catatPertumbuhan(PlantRecord record) async {
+  final heightController = TextEditingController();
+  final noteController = TextEditingController();
+
+  DateTime selectedDate = DateTime.now();
+
+  final result = await showDialog<GrowthEntry>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text(
+              'Catat Pertumbuhan',
+              style: TextStyle(
+                color: forestGreen,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tanaman: ${record.name}'),
+                  const SizedBox(height: 12),
+
+                  Text('Tinggi sebelumnya: ${record.height} cm'),
+                  const SizedBox(height: 15),
+
+                  const Text('Tanggal pengukuran'),
+                  const SizedBox(height: 7),
+
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final date = await showDatePicker(
+                        context: dialogContext,
+                        initialDate: selectedDate,
+                        firstDate: record.plantingDate,
+                        lastDate: DateTime.now(),
+                      );
+
+                      if (date != null) {
+                        setDialogState(() {
+                          selectedDate = date;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_month),
+                    label: Text(
+                      '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  const Text('Tinggi terbaru (cm)'),
+                  const SizedBox(height: 7),
+
+                  TextField(
+                    controller: heightController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: 10',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  const Text('Catatan perkembangan'),
+                  const SizedBox(height: 7),
+
+                  TextField(
+                    controller: noteController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: Daun mulai bertambah...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Batal'),
+              ),
+
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: forestGreen,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  final newHeight = double.tryParse(
+                    heightController.text.replaceAll(',', '.'),
+                  );
+
+                  final lastDate = record.history.isEmpty
+                      ? record.plantingDate
+                      : record.history.last.recordedAt;
+
+                  final selectedDay = DateUtils.dateOnly(selectedDate);
+                  final lastDay = DateUtils.dateOnly(lastDate);
+
+                  if (newHeight == null ||
+                      newHeight <= 0 ||
+                      newHeight == record.height ||
+                      !selectedDay.isAfter(lastDay) ||
+                      selectedDay.isAfter(DateUtils.dateOnly(DateTime.now()))) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Periksa tinggi dan tanggal pengukuran. '
+                          'Tanggal harus setelah pengukuran sebelumnya.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+
+                  Navigator.pop(
+                    dialogContext,
+                    GrowthEntry(
+                      recordedAt: selectedDate,
+                      previousHeight: record.height,
+                      newHeight: newHeight,
+                      note: noteController.text.trim(),
+                    ),
+                  );
+                },
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+await Future.delayed(const Duration(milliseconds: 300));
+
+  heightController.dispose();
+  noteController.dispose();
+
+  if (result == null || !mounted) return;
+
+  final index = records.indexOf(record);
+
+  if (index == -1) return;
+
+  final updatedRecord = PlantRecord(
+    name: record.name,
+    plantingDate: record.plantingDate,
+    height: result.newHeight,
+    note: result.note,
+    history: [
+      ...record.history,
+      result,
+    ],
+  );
+
+  setState(() {
+    records[index] = updatedRecord;
+  });
+
+  await saveRecords();
+
+  if (!mounted) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        'Pertumbuhan berhasil dicatat! '
+        'Naik ${(result.newHeight - result.previousHeight).toStringAsFixed(1)} cm.',
+      ),
+    ),
+  );
+}
+  Future<void> addPlant() async {
+    final nameController = TextEditingController();
+    final heightController = TextEditingController();
+    final noteController = TextEditingController();
+
+    String selectedPlant = 'Cabai';
+    DateTime selectedDate = DateTime.now();
+
+    final result = await showDialog<PlantRecord>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text(
+                'Tambah Tanaman',
+                style: TextStyle(
+                  color: forestGreen,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Jenis tanaman'),
+                    const SizedBox(height: 7),
+                    DropdownButtonFormField<String>(
+                      value: selectedPlant,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        'Cabai',
+                        'Tomat',
+                        'Terong',
+                        'Kentang',
+                        'Paprika',
+                      ].map((name) {
+                        return DropdownMenuItem(
+                          value: name,
+                          child: Text(name),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() {
+                            selectedPlant = value;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 15),
+
+                    const Text('Tanggal tanam'),
+                    const SizedBox(height: 7),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final date = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now(),
+                        );
+
+                        if (date != null) {
+                          setDialogState(() {
+                            selectedDate = date;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(
+                        '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+
+                    const Text('Tinggi tanaman (cm)'),
+                    const SizedBox(height: 7),
+                    TextField(
+                      controller: heightController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: 15.5',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+
+                    const Text('Catatan perkembangan'),
+                    const SizedBox(height: 7),
+                    TextField(
+                      controller: noteController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: Daun mulai tumbuh...',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: forestGreen,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    final height = double.tryParse(
+                      heightController.text.replaceAll(',', '.'),
+                    );
+
+                    if (height == null ||
+                        height <= 0 ||
+                        selectedDate.isAfter(DateTime.now())) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Masukkan tinggi valid dan tanggal tanam yang benar.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(
+                      dialogContext,
+                      PlantRecord(
+                        name: selectedPlant,
+                        plantingDate: selectedDate,
+                        height: height,
+                        note: noteController.text.trim(),
+                      ),
+                    );
+                  },
+                  child: const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    Future.delayed(const Duration(milliseconds: 300), () {
+  nameController.dispose();
+  heightController.dispose();
+  noteController.dispose();
+});
+
+    
+if (result != null && mounted) {
+  setState(() {
+    records.insert(0, result);
+  });
+
+  await saveRecords();
+
+  if (!mounted) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Data pertumbuhan berhasil ditambahkan!'),
+    ),
+  );
+}
+}
+
+Future<void> editPlant(PlantRecord record) async {
+  final nameController = TextEditingController(text: record.name);
+  final heightController = TextEditingController(
+    text: record.height.toString(),
+  );
+  final noteController = TextEditingController(text: record.note);
+
+  String selectedPlant = record.name;
+  DateTime selectedDate = record.plantingDate;
+
+  final result = await showDialog<PlantRecord>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text(
+              'Edit Tanaman',
+              style: TextStyle(
+                color: forestGreen,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Jenis tanaman'),
+                  const SizedBox(height: 7),
+                  DropdownButtonFormField<String>(
+                    value: selectedPlant,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      'Cabai',
+                      'Tomat',
+                      'Terong',
+                      'Kentang',
+                      'Paprika',
+                    ].map((name) {
+                      return DropdownMenuItem(
+                        value: name,
+                        child: Text(name),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          selectedPlant = value;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 15),
+                  const Text('Tanggal tanam'),
+                  const SizedBox(height: 7),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final date = await showDatePicker(
+                        context: dialogContext,
+                        initialDate: selectedDate,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now(),
+                      );
+
+                      if (date != null) {
+                        setDialogState(() {
+                          selectedDate = date;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_month),
+                    label: Text(
+                      '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  const Text('Tinggi tanaman (cm)'),
+                  const SizedBox(height: 7),
+                  TextField(
+                    controller: heightController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: 15.5',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  const Text('Catatan perkembangan'),
+                  const SizedBox(height: 7),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: forestGreen,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  final height = double.tryParse(
+                    heightController.text.replaceAll(',', '.'),
+                  );
+
+                  if (height == null ||
+                      height <= 0 ||
+                      selectedDate.isAfter(DateTime.now())) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Masukkan tinggi dan tanggal yang valid.'),
+                      ),
+                    );
+                    return;
+                  }
+
+                  Navigator.pop(
+                    dialogContext,
+                    PlantRecord(
+                      name: selectedPlant,
+                      plantingDate: selectedDate,
+                      height: height,
+                      note: noteController.text.trim(),
+                    ),
+                  );
+                },
+                child: const Text('Simpan Perubahan'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  Future.delayed(const Duration(milliseconds: 300), () {
+    nameController.dispose();
+    heightController.dispose();
+    noteController.dispose();
+  });
+
+
+if (result != null && mounted) {
+  final index = records.indexOf(record);
+
+  if (index != -1) {
+    final updatedHistory = [
+      ...record.history,
+      if (result.height != record.height)
+        GrowthEntry(
+          recordedAt: DateTime.now(),
+          previousHeight: record.height,
+          newHeight: result.height,
+          note: result.note,
+        ),
+    ];
+
+    final updatedRecord = PlantRecord(
+      name: result.name,
+      plantingDate: result.plantingDate,
+      height: result.height,
+      note: result.note,
+      history: updatedHistory,
+    );
+
+    setState(() {
+      records[index] = updatedRecord;
+    });
+
+    await saveRecords();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Data tanaman berhasil diperbarui!'),
+      ),
+    );
+}
+}
+}
+
+Widget buildGrowthChart(PlantRecord record) {
+  if (record.history.isEmpty) {
+    return const Text('Belum ada data untuk grafik.');
+  }
+
+  final entries = [...record.history]
+    ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
+
+  final dates = <DateTime>[
+    record.plantingDate,
+    ...entries.map((entry) => entry.recordedAt),
+  ];
+
+  final spots = <FlSpot>[
+    FlSpot(0, entries.first.previousHeight),
+    for (int i = 0; i < entries.length; i++)
+      FlSpot((i + 1).toDouble(), entries[i].newHeight),
+  ];
+
+  final highestHeight = spots
+      .map((spot) => spot.y)
+      .reduce((a, b) => a > b ? a : b);
+
+  return SizedBox(
+    height: 220,
+    child: LineChart(
+      LineChartData(
+        minX: 0,
+        maxX: (spots.length - 1).toDouble(),
+        minY: 0,
+        maxY: highestHeight + 5,
+        gridData: const FlGridData(show: true),
+        borderData: FlBorderData(show: true),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              interval: 1,
+              getTitlesWidget: (value, meta) {
+                final index = value.toInt();
+
+                if (index < 0 || index >= dates.length) {
+                  return const SizedBox.shrink();
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '${dates[index].day}/${dates[index].month}',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                );
+              },
+            ),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 35,
+            ),
+          ),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            color: forestGreen,
+            barWidth: 3,
+            dotData: const FlDotData(show: true),
+            belowBarData: BarAreaData(
+              show: true,
+              color: forestGreen.withValues(alpha: 0.15),
+            ),
+          ),
+        ],
+      ),
+      duration: Duration.zero,
+    ),
+  );
+}
+
+Widget buildGrowthStats(PlantRecord record) {
+  if (record.history.isEmpty) {
+    return const SizedBox.shrink();
+  }
+
+  final initialHeight = record.history.first.previousHeight;
+  final totalIncrease = record.height - initialHeight;
+
+  final percentage = initialHeight > 0
+      ? (totalIncrease / initialHeight) * 100
+      : 0.0;
+
+  return Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: leafGreen.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(15),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            children: [
+              const Icon(Icons.trending_up, color: forestGreen),
+              const SizedBox(height: 6),
+              Text(
+                '+${totalIncrease.toStringAsFixed(1)} cm',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: forestGreen,
+                  fontSize: 15,
+                ),
+              ),
+              const Text(
+                'Total kenaikan',
+                style: TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              const Icon(Icons.show_chart, color: forestGreen),
+              const SizedBox(height: 6),
+              Text(
+                '${percentage.toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: forestGreen,
+                  fontSize: 15,
+                ),
+              ),
+              const Text(
+                'Pertumbuhan',
+                style: TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              const Icon(Icons.calendar_month, color: forestGreen),
+              const SizedBox(height: 6),
+              Text(
+                '${record.history.length}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: forestGreen,
+                  fontSize: 15,
+                ),
+              ),
+              const Text(
+                'Pengukuran',
+                style: TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: botanicalCream,
+      appBar: AppBar(
+        backgroundColor: botanicalCream,
+        foregroundColor: forestGreen,
+        title: const Text(
+          'SOLAGROW',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      
+
+floatingActionButton: FloatingActionButton.extended(
+  heroTag: 'tambahTanaman',
+  backgroundColor: forestGreen,
+  foregroundColor: Colors.white,
+  onPressed: addPlant,
+  icon: const Icon(Icons.add),
+  label: const Text('Tambah Tanaman'),
+),
+
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [forestGreen, Color(0xFF39744D)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.trending_up,
+                  color: potatoGold,
+                  size: 32,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Pantau Pertumbuhan Tanaman',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'Catat perkembangan tanaman dan pantau umur serta tinggi tanamanmu.',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 17),
+                Text(
+                  '${records.length} catatan pertumbuhan',
+                  style: const TextStyle(
+                    color: potatoGold,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 25),
+
+          const Text(
+            'Riwayat Pertumbuhan',
+            style: TextStyle(
+              color: forestGreen,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          if (records.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(25),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Column(
+                children: [
+                  Icon(
+                    Icons.grass,
+                    size: 55,
+                    color: leafGreen,
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'Belum Ada Data Tanaman',
+                    style: TextStyle(
+                      color: forestGreen,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Tekan tombol Tambah Tanaman untuk mulai mencatat perkembangan budidayamu.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.black54,
+                      fontSize: 11,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...records.map((record) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 13),
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          height: 43,
+                          width: 43,
+                          decoration: BoxDecoration(
+                            color: leafGreen.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: const Icon(
+                            Icons.eco,
+                            color: forestGreen,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                record.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: forestGreen,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              Text(
+                                'Umur tanaman: ${record.age} hari',
+                                style: const TextStyle(
+                                  color: Colors.black54,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        
+IconButton(
+  onPressed: () {
+    editPlant(record);
+  },
+  icon: const Icon(
+    Icons.edit_outlined,
+    color: forestGreen,
+  ),
+),
+
+IconButton(                     
+onPressed: () async {
+  setState(() {
+    records.remove(record);
+  });
+
+  await saveRecords();
+
+  if (!mounted) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Data tanaman berhasil dihapus!'),
+    ),
+  );
+},
+
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: tomatoRed,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.straighten,
+                          color: leafGreen,
+                          size: 19,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Tinggi: ${record.height} cm',
+                          style: const TextStyle(
+                            color: forestGreen,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tanggal tanam: ${record.plantingDate.day}/${record.plantingDate.month}/${record.plantingDate.year}',
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 11,
+                      ),
+                    ),
+                    if (record.note.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Catatan: ${record.note}',
+                        style: const TextStyle(
+                          color: Colors.black87,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+const SizedBox(height: 12),
+
+ElevatedButton.icon(
+  onPressed: () {
+    catatPertumbuhan(record);
+  },
+  icon: const Icon(Icons.trending_up),
+  label: const Text('Catat Pertumbuhan'),
+  style: ElevatedButton.styleFrom(
+    backgroundColor: leafGreen,
+    foregroundColor: Colors.white,
+    minimumSize: const Size(double.infinity, 45),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    ),
+  ),
+),
+
+const SizedBox(height: 10),
+
+ElevatedButton.icon(
+  onPressed: () async {
+    final selectedTime = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 7, minute: 0),
+    );
+
+    if (selectedTime == null || !mounted) return;
+
+    await scheduleWateringReminder(
+      id: record.name.hashCode & 0x7fffffff,
+      plantName: record.name,
+      hour: selectedTime.hour,
+      minute: selectedTime.minute,
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Pengingat ${record.name} berhasil diatur!',
+        ),
+      ),
+    );
+  },
+  icon: const Icon(Icons.water_drop),
+  label: const Text('Atur Jadwal Penyiraman'),
+  style: ElevatedButton.styleFrom(
+    backgroundColor: forestGreen,
+    foregroundColor: Colors.white,
+    minimumSize: const Size(double.infinity, 45),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    ),
+  ),
+),
+
+if (record.history.isNotEmpty) ...[
+  const SizedBox(height: 12),
+  const Divider(),
+  const Text(
+    'Riwayat Pertumbuhan',
+    style: TextStyle(
+      fontWeight: FontWeight.bold,
+      fontSize: 13,
+      color: forestGreen,
+    ),
+  ),
+  const SizedBox(height: 6),
+
+buildGrowthChart(record),
+
+const SizedBox(height: 15),
+
+buildGrowthStats(record),
+
+const SizedBox(height: 15),
+
+  ...record.history.reversed.map((entry) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${entry.recordedAt.day}/${entry.recordedAt.month}/${entry.recordedAt.year}',
+            style: const TextStyle(
+              fontSize: 11,
+              color: Colors.grey,
+            ),
+          ),
+          Text(
+            '${entry.previousHeight} cm → ${entry.newHeight} cm',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (entry.note.isNotEmpty)
+            Text(
+              entry.note,
+              style: const TextStyle(fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}),
+],
+                  ],
+                ),
+              );
+            }),
+          const SizedBox(height: 85),
+                ],
+      ),
+    );
+  }
+}
+
+// =============================
+// SOLAINSIGHT
+// =============================
+
+class InsightPage extends StatelessWidget {
+  final DashboardController? controller;
+  final bool isActive;
+
+  const InsightPage({
+    super.key,
+    this.controller,
+    this.isActive = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SolainsightPage(
+      controller: controller,
+      isActive: isActive,
+    );
+  }
+}
+
+// =============================
+// PROFIL
+// =============================
+// ProfilePage dipindahkan ke lib/features/profile/pages/profile_page.dart
+
+// =============================
+// SOLAHARVEST - PENCATATAN PANEN
+// =============================
+
+
+class SolaharvestPage extends StatefulWidget {
+  const SolaharvestPage({super.key});
+
+  @override
+  State<SolaharvestPage> createState() => _SolaharvestPageState();
+}
+
+class _SolaharvestPageState extends State<SolaharvestPage> {
+  List<HarvestRecord> harvestRecords = [];
+  List<PlantRecord> plantRecords = [];
+
+  bool isLoading = true;
+
+PlantRecord? findPlant(String name) {
+  for (final plant in plantRecords) {
+    if (plant.name == name) {
+      return plant;
+    }
+  }
+  return null;
+}
+
+  @override
+  void initState() {
+    super.initState();
+    loadData();
+  }
+
+  // =============================
+  // LOAD DATA
+  // =============================
+
+  Future<void> loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedPlants = prefs.getString('solagrow_records');
+    final savedHarvest = prefs.getString('solaharvest_records');
+
+    if (!mounted) return;
+
+    setState(() {
+      if (savedPlants != null) {
+        final decoded = jsonDecode(savedPlants) as List;
+
+        plantRecords = decoded.map((item) {
+          return PlantRecord.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+        }).toList();
+      }
+
+      if (savedHarvest != null) {
+        final decoded = jsonDecode(savedHarvest) as List;
+
+        harvestRecords = decoded.map((item) {
+          return HarvestRecord.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+        }).toList();
+      }
+
+      isLoading = false;
+    });
+  }
+
+  // =============================
+  // SAVE DATA
+  // =============================
+
+  Future<void> saveHarvestRecords() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final encodedData = jsonEncode(
+      harvestRecords.map((item) => item.toJson()).toList(),
+    );
+
+    await prefs.setString(
+      'solaharvest_records',
+      encodedData,
+    );
+  }
+
+  // =============================
+  // TOTAL HARVEST
+  // =============================
+
+  double get totalPanen {
+    return harvestRecords.fold<double>(
+      0,
+      (total, item) => total + item.weight,
+    );
+  }
+
+  // =============================
+  // ADD / EDIT HARVEST
+  // =============================
+
+  Future<void> showHarvestForm({
+    HarvestRecord? existing,
+    int? index,
+  }) async {
+    if (plantRecords.isEmpty && existing == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tambahkan tanaman terlebih dahulu melalui SOLAGROW!',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final weightController = TextEditingController(
+      text: existing?.weight.toString() ?? '',
+    );
+
+    final noteController = TextEditingController(
+      text: existing?.note ?? '',
+    );
+
+    final plantNames = plantRecords
+        .map((plant) => plant.name)
+        .toSet()
+        .toList();
+
+    String selectedPlant =
+        existing?.plantName ?? plantNames.first;
+
+    if (!plantNames.contains(selectedPlant)) {
+      plantNames.add(selectedPlant);
+    }
+
+    DateTime selectedDate =
+        existing?.harvestDate ?? DateTime.now();
+
+    final result = await showDialog<HarvestRecord>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                existing == null
+                    ? 'Catat Hasil Panen'
+                    : 'Edit Catatan Panen',
+                style: const TextStyle(
+                  color: forestGreen,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Jenis tanaman'),
+                    const SizedBox(height: 8),
+
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedPlant,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                      ),
+                      items: plantNames.map((name) {
+                        return DropdownMenuItem<String>(
+                          value: name,
+                          child: Text(name),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() {
+                            selectedPlant = value;
+
+                            final plant = findPlant(value);
+
+                            if (plant != null &&
+                                selectedDate.isBefore(
+                                  plant.plantingDate,
+                                )) {
+                              selectedDate = plant.plantingDate;
+                            }
+                          });
+                        }
+                      },
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    const Text('Tanggal panen'),
+                    const SizedBox(height: 8),
+
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final plant = findPlant(selectedPlant);
+
+                        final firstDate =
+                            plant?.plantingDate ?? DateTime(2000);
+
+                        final initialDate =
+                            selectedDate.isBefore(firstDate)
+                                ? firstDate
+                                : selectedDate;
+
+                        final date = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: initialDate,
+                          firstDate: firstDate,
+                          lastDate: DateTime.now(),
+                        );
+
+                        if (date != null) {
+                          setDialogState(() {
+                            selectedDate = date;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(
+                        '${selectedDate.day}/'
+                        '${selectedDate.month}/'
+                        '${selectedDate.year}',
+                      ),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    const Text('Berat hasil panen (kg)'),
+                    const SizedBox(height: 8),
+
+                    TextField(
+                      controller: weightController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: 2.5',
+                        suffixText: 'kg',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+
+                    const SizedBox(height: 18),
+
+                    const Text('Catatan panen'),
+                    const SizedBox(height: 8),
+
+                    TextField(
+                      controller: noteController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: Panen pertama...',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Batal'),
+                ),
+
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: forestGreen,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    final weight = double.tryParse(
+                      weightController.text.replaceAll(',', '.'),
+                    );
+
+                    final plant = findPlant(selectedPlant);
+
+                    if (weight == null ||
+                        weight <= 0 ||
+                        (plant != null &&
+                            selectedDate.isBefore(
+                              plant.plantingDate,
+                            )) ||
+                        selectedDate.isAfter(DateTime.now())) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Periksa kembali berat dan tanggal panen!',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(
+                      dialogContext,
+                      HarvestRecord(
+                        plantName: selectedPlant,
+                        harvestDate: selectedDate,
+                        weight: weight,
+                        note: noteController.text.trim(),
+                      ),
+                    );
+                  },
+                  child: const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null || !mounted) return;
+
+    setState(() {
+      if (index != null) {
+        harvestRecords[index] = result;
+      } else {
+        harvestRecords.insert(0, result);
+      }
+    });
+
+    await saveHarvestRecords();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          existing == null
+              ? 'Hasil panen berhasil disimpan!'
+              : 'Catatan panen berhasil diperbarui!',
+        ),
+      ),
+    );
+  }
+
+  // =============================
+  // DELETE HARVEST
+  // =============================
+
+  Future<void> deleteHarvest(int index) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Hapus Catatan Panen?'),
+          content: const Text(
+            'Data hasil panen yang dihapus tidak dapat dikembalikan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: tomatoRed,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      harvestRecords.removeAt(index);
+    });
+
+    await saveHarvestRecords();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Catatan panen berhasil dihapus!'),
+      ),
+    );
+  }
+
+  // =============================
+  // FORMAT DATE
+  // =============================
+
+  String formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  // =============================
+  // BUILD PAGE
+  // =============================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: botanicalCream,
+
+      appBar: AppBar(
+        backgroundColor: botanicalCream,
+        foregroundColor: forestGreen,
+        title: const Text(
+          'SOLAHARVEST',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: forestGreen,
+        foregroundColor: Colors.white,
+        onPressed: () => showHarvestForm(),
+        icon: const Icon(Icons.add),
+        label: const Text('Catat Panen'),
+      ),
+
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: forestGreen,
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+              children: [
+
+                // HEADER
+                Container(
+                  padding: const EdgeInsets.all(21),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        forestGreen,
+                        Color(0xFF39744D),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.agriculture,
+                        color: potatoGold,
+                        size: 34,
+                      ),
+                      const SizedBox(height: 12),
+
+                      const Text(
+                        'Catatan Hasil Panen',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                        ),
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      const Text(
+                        'Dokumentasikan hasil panen dan pantau produktivitas budidayamu.',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      const Text(
+                        'TOTAL HASIL PANEN',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+
+                      const SizedBox(height: 5),
+
+                      Text(
+                        '${totalPanen.toStringAsFixed(2)} kg',
+                        style: const TextStyle(
+                          color: potatoGold,
+                          fontSize: 29,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 5),
+
+                      Text(
+                        '${harvestRecords.length} catatan panen',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 25),
+
+                const Text(
+                  'Riwayat Hasil Panen',
+                  style: TextStyle(
+                    color: forestGreen,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+
+                const SizedBox(height: 13),
+
+                // EMPTY STATE
+                if (harvestRecords.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(25),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(
+                          Icons.agriculture_outlined,
+                          color: potatoGold,
+                          size: 55,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Belum Ada Catatan Panen',
+                          style: TextStyle(
+                            color: forestGreen,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 7),
+                        Text(
+                          'Tekan tombol Catat Panen untuk mulai mendokumentasikan hasil budidayamu.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.black54,
+                            fontSize: 11,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+
+                // HARVEST LIST
+                else
+                  ...List.generate(harvestRecords.length, (index) {
+                    final item = harvestRecords[index];
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(17),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            height: 48,
+                            width: 48,
+                            decoration: BoxDecoration(
+                              color: potatoGold.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.agriculture,
+                              color: forestGreen,
+                              size: 25,
+                            ),
+                          ),
+
+                          const SizedBox(width: 13),
+
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.plantName,
+                                  style: const TextStyle(
+                                    color: forestGreen,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+
+                                const SizedBox(height: 4),
+
+                                Text(
+                                  'Tanggal: ${formatDate(item.harvestDate)}',
+                                  style: const TextStyle(
+                                    color: Colors.black54,
+                                    fontSize: 10,
+                                  ),
+                                ),
+
+                                if (item.note.isNotEmpty) ...[
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    item.note,
+                                    style: const TextStyle(
+                                      color: Colors.black87,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+
+                                const SizedBox(height: 7),
+
+                                Text(
+                                  '${item.weight.toStringAsFixed(2)} kg',
+                                  style: const TextStyle(
+                                    color: forestGreen,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          Column(
+                            children: [
+                              IconButton(
+                                onPressed: () {
+                                  showHarvestForm(
+                                    existing: item,
+                                    index: index,
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  color: Colors.blue,
+                                ),
+                              ),
+
+                              IconButton(
+                                onPressed: () {
+                                  deleteHarvest(index);
+                                },
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: tomatoRed,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+    );
+  }
+}
