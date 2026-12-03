@@ -33,6 +33,11 @@ if [[ -n "${SOLASPACE_AI_ENDPOINT:-}" ]]; then
   DART_DEFINES+=("--dart-define=SOLASPACE_AI_ENDPOINT=${SOLASPACE_AI_ENDPOINT}")
 fi
 
+# Terima argumen tambahan (mis. --dart-define dari GitHub Actions) tanpa mencetak nilainya ke log.
+if [[ "$#" -gt 0 ]]; then
+  DART_DEFINES+=("$@")
+fi
+
 echo "==> Building Flutter Web (release) into build/web"
 flutter build web --release "${DART_DEFINES[@]}"
 

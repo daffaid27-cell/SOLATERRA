@@ -23,6 +23,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate required Supabase secrets (without printing values)
+        env:
+          CHECK_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CHECK_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$CHECK_SUPABASE_URL" ] || [ -z "$CHECK_SUPABASE_ANON_KEY" ]; then
+            echo "ERROR: GitHub Secrets SUPABASE_URL dan/atau SUPABASE_ANON_KEY belum diatur atau kosong." >&2
+            echo "Tambahkan keduanya di GitHub Repo -> Settings -> Secrets and variables -> Actions." >&2
+            exit 1
+          fi
+          echo "Supabase secrets terdeteksi (nilai disembunyikan)."
+
       - name: Setup Flutter 3.50.1
         uses: subosito/flutter-action@v2
         with:
