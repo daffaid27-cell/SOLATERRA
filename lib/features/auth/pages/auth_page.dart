@@ -169,7 +169,7 @@ class _AuthPageState extends State<AuthPage> {
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Supabase belum dikonfigurasi pada build ini. Jalankan dengan --dart-define=SUPABASE_URL=... dan --dart-define=SUPABASE_ANON_KEY=... sesuai .env.example.',
+                              'Konfigurasi Supabase belum tersedia pada build ini. Atur SUPABASE_URL dan SUPABASE_ANON_KEY melalui GitHub Secrets (untuk Vercel) atau --dart-define sesuai .env.example agar Login & Daftar Akun dapat digunakan.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF78350F),

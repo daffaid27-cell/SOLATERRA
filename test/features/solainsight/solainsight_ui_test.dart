@@ -281,7 +281,7 @@ void main() {
   testWidgets('1. Halaman SOLAINSIGHT berhasil dibuka melalui tab Insight', (
     tester,
   ) async {
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Insight'));

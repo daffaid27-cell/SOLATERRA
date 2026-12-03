@@ -292,7 +292,7 @@ void main() {
   testWidgets(
     '13. Navigasi dari FAB SOLALY Beranda ke SolalyPage dan kembali ke Beranda berfungsi',
     (tester) async {
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('home_solaly_fab')), findsOneWidget);

@@ -171,7 +171,7 @@ void main() {
       expect(find.text('SOLA FARM'), findsNothing);
 
       // Buka SOLA FARM dari Beranda (HomePage)
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       final homeSolaFarm = find.byKey(const Key('home_open_solafarm'));

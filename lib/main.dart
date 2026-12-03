@@ -81,8 +81,6 @@ class SolaterraApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final useAuthGate = authGateway != null || SupabaseConfig.isConfigured;
-
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SOLATERRA',
@@ -96,18 +94,15 @@ class SolaterraApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      home: useAuthGate
-          ? AuthGate(
-              authGateway: authGateway ?? const SupabaseAuthGateway(),
-              cloudSyncService: cloudSyncService ?? CloudSyncService.instance,
-              authenticatedBuilder: (context, account, onLogout) =>
-                  MainNavigation(
-                    dashboardController: dashboardController,
-                    authAccount: account,
-                    onLogout: onLogout,
-                  ),
-            )
-          : MainNavigation(dashboardController: dashboardController),
+      home: AuthGate(
+        authGateway: authGateway ?? const SupabaseAuthGateway(),
+        cloudSyncService: cloudSyncService ?? CloudSyncService.instance,
+        authenticatedBuilder: (context, account, onLogout) => MainNavigation(
+          dashboardController: dashboardController,
+          authAccount: account,
+          onLogout: onLogout,
+        ),
+      ),
     );
   }
 }

@@ -312,7 +312,7 @@ void main() {
   testWidgets('1. Beranda tampil bersih dengan data kosong tanpa data dummy', (
     tester,
   ) async {
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
 
     expect(find.text('SOLATERRA'), findsOneWidget);
@@ -377,7 +377,7 @@ void main() {
     (tester) async {
       await _seedAllModulesData();
 
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       // KPI menampilkan nilai aktual terpisah (3 tanaman != 2 rencana lahan aktif)
@@ -442,7 +442,7 @@ void main() {
         ]),
       );
 
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       await _scrollHomeTo(tester, find.byKey(const Key('home_info_banner')));
@@ -461,7 +461,7 @@ void main() {
       final httpGuard = _ForbidHttpOverrides();
 
       await HttpOverrides.runWithHttpOverrides(() async {
-        await tester.pumpWidget(const SolaterraApp());
+        await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
         await tester.pumpAndSettle();
 
         final weatherCard = find.byKey(const Key('home_weather_card'));
@@ -511,7 +511,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       // Scroll agar seluruh 2 baris kartu shortcut berada di area terlihat layar
@@ -591,7 +591,7 @@ void main() {
   testWidgets('6. Komoditas unggulan dapat dibuka dan tautan katalog berfungsi', (
     tester,
   ) async {
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
 
     await _scrollHomeTo(
@@ -622,7 +622,7 @@ void main() {
     (tester) async {
       await _seedAllModulesData();
 
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       await _scrollHomeTo(tester, find.byKey(const Key('home_recent_activity_list')));
@@ -663,7 +663,7 @@ void main() {
   testWidgets('8. Refresh Beranda memperbarui data terbaru dari storage', (
     tester,
   ) async {
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
 
     expect(
@@ -691,7 +691,7 @@ void main() {
   ) async {
     await _seedAllModulesData();
 
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
 
     // Cek angka di Beranda
@@ -759,7 +759,9 @@ void main() {
       final controller = _TrackingDashboardController();
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(SolaterraApp(dashboardController: controller));
+      await tester.pumpWidget(
+        MaterialApp(home: MainNavigation(dashboardController: controller)),
+      );
       await tester.pumpAndSettle();
 
       // Hanya 1 load awal (tidak duplikat antara MainNavigation, HomePage, dan SolainsightPage)
@@ -795,7 +797,7 @@ void main() {
   testWidgets(
     '11. Kembali dari halaman modul yang dibuka lewat Beranda otomatis memuat ulang data',
     (tester) async {
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       // Awalnya kosong
@@ -856,7 +858,7 @@ void main() {
 
     await _seedAllModulesData();
 
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -876,7 +878,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const SolaterraApp());
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
 
     expect(find.text('SOLATERRA'), findsOneWidget);

@@ -8,9 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/auth/pages/auth_gate.dart';
+import 'package:solaterra/features/auth/pages/auth_page.dart';
 import 'package:solaterra/features/auth/services/auth_service.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_database_gateway.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/main.dart';
 
 /// Backend cloud in-memory yang menegakkan isolasi `user_id` (simulasi RLS PostgreSQL)
 /// dan upsert idempoten pada `(user_id, client_id)` untuk pengujian lintas perangkat.
@@ -177,6 +179,20 @@ class _InMemoryAuthGateway implements AuthGateway {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  group('0. SolaterraApp tanpa konfigurasi Supabase tetap menampilkan AuthPage (tidak bypass ke Beranda)', () {
+    testWidgets('SolaterraApp selalu membuka AuthGate -> AuthPage saat belum login / Supabase belum dikonfigurasi', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AuthGate), findsOneWidget);
+      expect(find.byType(AuthPage), findsOneWidget);
+      expect(find.byKey(const Key('auth_unconfigured_banner')), findsOneWidget);
+      expect(find.byType(MainNavigation), findsNothing);
+    });
   });
 
   group('1-2, 8-9. AuthGate & AuthPage: Daftar, Logout, Login Ulang, Sesi Persisten', () {

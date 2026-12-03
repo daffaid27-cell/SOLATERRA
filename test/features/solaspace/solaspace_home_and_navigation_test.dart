@@ -472,7 +472,7 @@ void main() {
     testWidgets(
         'QuickMenu SOLASPACE di beranda SolaterraApp menavigasikan ke SolaspacePage',
         (tester) async {
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       await _scrollToAndTap(tester, find.text('SOLASPACE'));

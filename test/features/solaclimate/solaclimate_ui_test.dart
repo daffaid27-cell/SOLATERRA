@@ -397,7 +397,7 @@ void main() {
   testWidgets(
     'HomePage CLIMATE quick menu and CultivationPage SOLACLIMATE card navigate to SolaclimatePage',
     (tester) async {
-      await tester.pumpWidget(const SolaterraApp());
+      await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
       final climateQuickMenu = find.byKey(
