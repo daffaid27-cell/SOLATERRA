@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/profile/models/user_profile.dart';
 
 /// Layanan penyimpanan persisten profil lokal SOLATERRA menggunakan SharedPreferences.
@@ -45,6 +47,9 @@ class UserProfileService {
     );
     if (!ok) {
       throw Exception('Gagal menyimpan data profil ke penyimpanan lokal.');
+    }
+    if (CloudSyncService.instance.isCloudReady) {
+      unawaited(CloudSyncService.instance.pushLocalChanges());
     }
     return sanitized;
   }

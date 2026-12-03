@@ -32,6 +32,8 @@ jobs:
 
       - name: Build Flutter Web production bundle
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SOLATERRA_AI_BASE_URL: ${{ secrets.SOLATERRA_AI_BASE_URL }}
         run: |
           chmod +x scripts/build_web.sh

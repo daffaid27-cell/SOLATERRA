@@ -1,18 +1,29 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/features/auth/models/auth_account.dart';
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/profile/models/user_profile.dart';
 import 'package:solaterra/features/profile/services/user_profile_service.dart';
 
 /// Halaman Profil SOLATERRA dengan formulir edit profil persisten,
+/// integrasi akun cloud Supabase (username, email, sinkronisasi, logout),
 /// validasi input, avatar preset/foto lokal, serta menu aplikasi fungsional.
 class ProfilePage extends StatefulWidget {
   final UserProfileService service;
+  final AuthAccount? authAccount;
+  final Future<void> Function()? onLogout;
 
-  const ProfilePage({super.key, this.service = const UserProfileService()});
+  const ProfilePage({
+    super.key,
+    this.service = const UserProfileService(),
+    this.authAccount,
+    this.onLogout,
+  });
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -396,6 +407,38 @@ class _ProfilePageState extends State<ProfilePage> {
                     onTap: _showAboutDialog,
                   ),
 
+                  if (widget.authAccount != null) ...[
+                    _ProfileMenuTile(
+                      key: const Key('profile_sync_now_button'),
+                      icon: Icons.cloud_sync_outlined,
+                      title: 'Sinkronkan Data Cloud',
+                      subtitle:
+                          'Akun ${widget.authAccount!.handleLabel} (${widget.authAccount!.email})',
+                      onTap: _triggerManualSync,
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        key: const Key('profile_logout_button'),
+                        onPressed: _confirmAndLogout,
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: const Text(
+                          'Keluar dari Akun (Logout)',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFB71C1C),
+                          side: const BorderSide(color: Color(0xFFC62828)),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 18),
                   const Center(
                     child: Text(
@@ -667,6 +710,67 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
+  }
+
+  Future<void> _triggerManualSync() async {
+    final account = widget.authAccount;
+    if (account == null) return;
+    final report = await CloudSyncService.instance.syncNow(account);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          report.success
+              ? 'Sinkronisasi cloud berhasil (${report.uploadedCount} diunggah, ${report.downloadedCount} dimuat).'
+              : (report.errorMessage ?? 'Sinkronisasi cloud gagal.'),
+        ),
+        backgroundColor: report.success
+            ? _forestGreen
+            : const Color(0xFFB71C1C),
+      ),
+    );
+    if (report.success) {
+      await _loadProfile();
+    }
+  }
+
+  Future<void> _confirmAndLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Keluar dari Akun?',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: _forestGreen,
+          ),
+        ),
+        content: const Text(
+          'Sesi login dan cache lokal pada perangkat ini akan dibersihkan. Seluruh data yang sudah tersinkron tetap aman tersimpan di akun cloud Anda.',
+          style: TextStyle(fontSize: 12.5, color: Colors.black87, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const Key('profile_confirm_logout_button'),
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB71C1C),
+            ),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && widget.onLogout != null) {
+      await widget.onLogout!();
+    }
   }
 
   Future<void> _showAppSettingsDialog() async {

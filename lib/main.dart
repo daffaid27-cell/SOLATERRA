@@ -5,6 +5,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:solaterra/features/auth/models/auth_account.dart';
+import 'package:solaterra/features/auth/pages/auth_gate.dart';
+import 'package:solaterra/features/auth/services/auth_service.dart';
+import 'package:solaterra/features/auth/services/supabase_config.dart';
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/cultivation_flow/pages/cultivation_flow_page.dart';
@@ -49,7 +54,9 @@ Widget buildSolaterraStagePage(CultivationStageId stage) {
       return const SolaharvestPage();
   }
 }
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseConfig.initializeIfConfigured();
   runApp(const SolaterraApp());
 }
 
@@ -62,11 +69,20 @@ const Color botanicalCream = Color(0xFFF4F1E7);
 
 class SolaterraApp extends StatelessWidget {
   final DashboardController? dashboardController;
+  final AuthGateway? authGateway;
+  final CloudSyncService? cloudSyncService;
 
-  const SolaterraApp({super.key, this.dashboardController});
+  const SolaterraApp({
+    super.key,
+    this.dashboardController,
+    this.authGateway,
+    this.cloudSyncService,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final useAuthGate = authGateway != null || SupabaseConfig.isConfigured;
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SOLATERRA',
@@ -80,15 +96,33 @@ class SolaterraApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      home: MainNavigation(dashboardController: dashboardController),
+      home: useAuthGate
+          ? AuthGate(
+              authGateway: authGateway ?? const SupabaseAuthGateway(),
+              cloudSyncService: cloudSyncService ?? CloudSyncService.instance,
+              authenticatedBuilder: (context, account, onLogout) =>
+                  MainNavigation(
+                    dashboardController: dashboardController,
+                    authAccount: account,
+                    onLogout: onLogout,
+                  ),
+            )
+          : MainNavigation(dashboardController: dashboardController),
     );
   }
 }
 
 class MainNavigation extends StatefulWidget {
   final DashboardController? dashboardController;
+  final AuthAccount? authAccount;
+  final Future<void> Function()? onLogout;
 
-  const MainNavigation({super.key, this.dashboardController});
+  const MainNavigation({
+    super.key,
+    this.dashboardController,
+    this.authAccount,
+    this.onLogout,
+  });
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -148,7 +182,10 @@ class _MainNavigationState extends State<MainNavigation> {
             controller: _dashboardController,
             isActive: selectedIndex == 3,
           ),
-          const ProfilePage(),
+          ProfilePage(
+            authAccount: widget.authAccount,
+            onLogout: widget.onLogout,
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

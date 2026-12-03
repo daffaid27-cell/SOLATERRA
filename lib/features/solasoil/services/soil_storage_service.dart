@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
 
 /// Layanan penyimpanan lokal riwayat analisis tanah SOLASOIL.
@@ -90,6 +91,9 @@ class SoilStorageService {
         storageKey,
         jsonEncode(updated.map((e) => e.toJson()).toList()),
       );
+      if (CloudSyncService.instance.isCloudReady) {
+        unawaited(CloudSyncService.instance.pushLocalChanges());
+      }
       return updated;
     });
   }
@@ -107,6 +111,9 @@ class SoilStorageService {
         storageKey,
         jsonEncode(updated.map((e) => e.toJson()).toList()),
       );
+      if (CloudSyncService.instance.isCloudReady) {
+        unawaited(CloudSyncService.instance.pushLocalChanges());
+      }
       return updated;
     });
   }
