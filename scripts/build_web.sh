@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "==> Checking Flutter version"
+flutter --version
+
+echo "==> Installing Flutter dependencies"
+flutter pub get
+
+DART_DEFINES=()
+if [[ -n "${SOLATERRA_AI_BASE_URL:-}" ]]; then
+  DART_DEFINES+=("--dart-define=SOLATERRA_AI_BASE_URL=${SOLATERRA_AI_BASE_URL}")
+fi
+if [[ -n "${SOLACARE_AI_ENDPOINT:-}" ]]; then
+  DART_DEFINES+=("--dart-define=SOLACARE_AI_ENDPOINT=${SOLACARE_AI_ENDPOINT}")
+fi
+if [[ -n "${SOLALY_AI_ENDPOINT:-}" ]]; then
+  DART_DEFINES+=("--dart-define=SOLALY_AI_ENDPOINT=${SOLALY_AI_ENDPOINT}")
+fi
+if [[ -n "${SOLASEED_AI_ENDPOINT:-}" ]]; then
+  DART_DEFINES+=("--dart-define=SOLASEED_AI_ENDPOINT=${SOLASEED_AI_ENDPOINT}")
+fi
+if [[ -n "${SOLASOIL_AI_ENDPOINT:-}" ]]; then
+  DART_DEFINES+=("--dart-define=SOLASOIL_AI_ENDPOINT=${SOLASOIL_AI_ENDPOINT}")
+fi
+if [[ -n "${SOLASPACE_AI_ENDPOINT:-}" ]]; then
+  DART_DEFINES+=("--dart-define=SOLASPACE_AI_ENDPOINT=${SOLASPACE_AI_ENDPOINT}")
+fi
+
+echo "==> Building Flutter Web (release) into build/web"
+flutter build web --release "${DART_DEFINES[@]}"
+
+echo "==> Verifying build/web output"
+if [[ ! -f "build/web/index.html" ]]; then
+  echo "ERROR: build/web/index.html not found!" >&2
+  exit 1
+fi
+if [[ ! -f "build/web/main.dart.js" ]]; then
+  echo "ERROR: build/web/main.dart.js not found!" >&2
+  exit 1
+fi
+
+echo "==> Flutter Web production build succeeded."

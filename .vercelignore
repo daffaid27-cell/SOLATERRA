@@ -1,0 +1,22 @@
+# Abaikan file non-web agar upload ke Vercel tetap ringan dan cepat
+.git
+.github
+.dart_tool
+.idea
+android
+ios
+windows
+linux
+macos
+test
+backend
+coverage
+*.log
+.env
+.env.*
+.dev.vars
+
+# Pastikan hasil build Flutter Web tetap disertakan saat deploy dari CI
+!build/
+!build/web/
+!build/web/**
