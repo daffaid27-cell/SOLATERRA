@@ -1,7 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-/// 5 komoditas awal khusus simulasi edukatif SOLA FARM.
+/// 5 komoditas awal khusus simulasi edukatif SOLAFARM.
 ///
 /// Objek permainan virtual ini terpisah sepenuhnya dari data tanaman nyata
 /// pada modul SOLAGROW dan SOLAHARVEST.
@@ -36,7 +36,7 @@ enum FarmSeedId {
   }
 }
 
-/// 4 tahapan visual pertumbuhan tanaman virtual SOLA FARM.
+/// 4 tahapan visual pertumbuhan tanaman virtual SOLAFARM.
 enum FarmGrowthStage {
   seed,
   sprout,
@@ -93,7 +93,7 @@ enum FarmGrowthStage {
   }
 }
 
-/// Jenis aktivitas perawatan pada lahan virtual SOLA FARM.
+/// Jenis aktivitas perawatan pada lahan virtual SOLAFARM.
 enum FarmCareActionType {
   water,
   fertilize,
@@ -350,7 +350,7 @@ class FarmQuizQuestion {
   });
 }
 
-/// Misi harian & mingguan pada SOLA FARM.
+/// Misi harian & mingguan pada SOLAFARM.
 class FarmMission {
   final String id;
   final String title;
@@ -404,7 +404,7 @@ class FarmMission {
   }
 }
 
-/// Badge pencapaian pada SOLA FARM.
+/// Badge pencapaian pada SOLAFARM.
 enum FarmBadgeId {
   firstPlant,
   quizScholar,
@@ -430,7 +430,7 @@ enum FarmBadgeId {
   String get description {
     switch (this) {
       case FarmBadgeId.firstPlant:
-        return 'Menanam benih pertama di lahan virtual SOLA FARM.';
+        return 'Menanam benih pertama di lahan virtual SOLAFARM.';
       case FarmBadgeId.quizScholar:
         return 'Menjawab benar minimal 3 kuis edukasi pertanian.';
       case FarmBadgeId.diligentCaretaker:
@@ -509,7 +509,7 @@ class FarmHarvestLog {
   }
 }
 
-/// Efek visual animasi untuk 6 aktivitas utama di panggung SOLA FARM.
+/// Efek visual animasi untuk 6 aktivitas utama di panggung SOLAFARM.
 enum FarmVisualEffectType {
   plant,
   water,
@@ -536,7 +536,7 @@ enum FarmVisualEffectType {
   }
 }
 
-/// State persisten lengkap SOLA FARM.
+/// State persisten lengkap SOLAFARM.
 class SolaFarmState {
   static const int xpPerLevel = 100;
 

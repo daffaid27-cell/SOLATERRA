@@ -4,12 +4,16 @@ import 'dart:convert';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, AuthRetryableFetchException;
 
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/auth/pages/auth_gate.dart';
 import 'package:solaterra/features/auth/pages/auth_page.dart';
 import 'package:solaterra/features/auth/services/auth_service.dart';
+import 'package:solaterra/features/auth/services/supabase_config.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_database_gateway.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/main.dart';
@@ -108,7 +112,7 @@ class _InMemoryAuthGateway implements AuthGateway {
 
   @override
   Future<bool> isUsernameAvailable(String username) async =>
-      !_usernames.contains(username.trim().toLowerCase());
+      !_usernames.contains(AuthValidators.normalizeUsername(username));
 
   @override
   Future<AuthSignUpOutcome> signUp({
@@ -117,7 +121,7 @@ class _InMemoryAuthGateway implements AuthGateway {
     required String email,
     required String password,
   }) async {
-    final cleanUser = username.trim().toLowerCase();
+    final cleanUser = AuthValidators.normalizeUsername(username);
     final cleanEmail = email.trim().toLowerCase();
     if (_usernames.contains(cleanUser)) {
       throw const SolaterraAuthException(
@@ -399,6 +403,185 @@ void main() {
       );
       expect(cloudDb.countForUser('solagrow_plants', 'user_b'), 0);
       expect(cloudDb.countForUser('solagrow_plants', 'user_a'), 1);
+    });
+  });
+
+  group('10. Aturan Username Sederhana (Huruf Alfabet & Spasi, Tetap Unik)', () {
+    test('Menerima username huruf alfabet, spasi, dan format lama opsional', () {
+      for (final valid in const [
+        'dadang',
+        'dadang wahyu',
+        'dewangga',
+        'petani muda',
+        'Dadang Wahyu',
+        'budi_tani',
+        'petani 123',
+      ]) {
+        expect(
+          AuthValidators.validateUsername(valid),
+          isNull,
+          reason: 'Seharusnya valid: "$valid"',
+        );
+      }
+    });
+
+    test('Menolak username kosong, terlalu pendek/panjang, simbol, atau tanpa huruf', () {
+      for (final invalid in [
+        '',
+        '   ',
+        'ab',
+        'a' * 25,
+        'dadang@wahyu',
+        'petani-muda',
+        'dadang!',
+        '12345',
+        '___',
+      ]) {
+        expect(
+          AuthValidators.validateUsername(invalid),
+          isNotNull,
+          reason: 'Seharusnya ditolak: "$invalid"',
+        );
+      }
+    });
+
+    test('Normalisasi spasi ganda dan huruf kapital menjaga keunikan username', () async {
+      expect(
+        AuthValidators.normalizeUsername('  Dadang   Wahyu  '),
+        'dadang wahyu',
+      );
+
+      final auth = _InMemoryAuthGateway();
+      addTearDown(auth.dispose);
+
+      await auth.signUp(
+        fullName: 'Dadang Wahyu',
+        username: 'dadang wahyu',
+        email: 'dadang@solaterra.id',
+        password: 'password123',
+      );
+
+      expect(await auth.isUsernameAvailable('Dadang  Wahyu'), isFalse);
+      await expectLater(
+        () => auth.signUp(
+          fullName: 'Dadang Lain',
+          username: '  Dadang   Wahyu ',
+          email: 'dadang2@solaterra.id',
+          password: 'password123',
+        ),
+        throwsA(isA<SolaterraAuthException>()),
+      );
+    });
+
+    testWidgets('AuthPage menerima pendaftaran dengan username berspasi "dadang wahyu"', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final auth = _InMemoryAuthGateway();
+      addTearDown(auth.dispose);
+      AuthAccount? registered;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AuthPage(
+            authGateway: auth,
+            onAuthenticated: (account) async {
+              registered = account;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('auth_tab_register')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('auth_fullname_field')),
+        'Dadang Wahyu Pratama',
+      );
+      await tester.enterText(
+        find.byKey(const Key('auth_username_field')),
+        'dadang wahyu',
+      );
+      await tester.enterText(
+        find.byKey(const Key('auth_email_field')),
+        'dadang@solaterra.id',
+      );
+      await tester.enterText(
+        find.byKey(const Key('auth_password_field')),
+        'rahasia123',
+      );
+      await tester.enterText(
+        find.byKey(const Key('auth_confirm_password_field')),
+        'rahasia123',
+      );
+      await tester.dragUntilVisible(
+        find.byKey(const Key('auth_submit_button')),
+        find.byType(SingleChildScrollView),
+        const Offset(0, -150),
+      );
+      await tester.tap(find.byKey(const Key('auth_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(registered, isNotNull);
+      expect(registered!.username, 'dadang wahyu');
+      expect(registered!.fullName, 'Dadang Wahyu Pratama');
+    });
+  });
+
+  group('11. Sanitasi Konfigurasi Supabase & Klasifikasi Error Jaringan vs Auth', () {
+    test('SupabaseConfig membersihkan trailing slash, spasi, dan kutip pada URL/Key', () {
+      expect(
+        SupabaseConfig.sanitizeUrl('  "https://demo.supabase.co///"  '),
+        'https://demo.supabase.co',
+      );
+      expect(
+        SupabaseConfig.sanitizeKey("  'sb_publishable_demo_key'  "),
+        'sb_publishable_demo_key',
+      );
+      expect(SupabaseConfig.isValidUrl('https://demo.supabase.co/'), isTrue);
+      expect(SupabaseConfig.isValidUrl('https://YOUR_PROJECT_REF.supabase.co'), isFalse);
+      expect(SupabaseConfig.isValidUrl('demo.supabase.co'), isFalse);
+      expect(SupabaseConfig.isValidAnonKey('YOUR_SUPABASE_ANON_KEY'), isFalse);
+      expect(SupabaseConfig.isValidAnonKey('valid_key_123'), isTrue);
+    });
+
+    test('Membedakan error jaringan (Failed to fetch) dari error autentikasi Supabase', () {
+      final fetchErr = AuthErrorClassifier.classify(
+        AuthRetryableFetchException(
+          message: 'ClientException: Failed to fetch, uri=https://demo.supabase.co/auth/v1/signup',
+        ),
+      );
+      expect(fetchErr.type, SolaterraAuthErrorType.network);
+      expect(fetchErr.isNetworkError, isTrue);
+      expect(fetchErr.message, isNot(contains('ClientException')));
+      expect(fetchErr.message.toLowerCase(), contains('koneksi'));
+
+      final httpClientErr = AuthErrorClassifier.classify(
+        ClientException('Failed to fetch'),
+      );
+      expect(httpClientErr.type, SolaterraAuthErrorType.network);
+
+      final server502 = AuthErrorClassifier.classify(
+        AuthRetryableFetchException(message: 'Bad Gateway', statusCode: '502'),
+      );
+      expect(server502.type, SolaterraAuthErrorType.network);
+      expect(server502.message, contains('502'));
+
+      final dupEmail = AuthErrorClassifier.classify(
+        const AuthException('User already registered'),
+      );
+      expect(dupEmail.type, SolaterraAuthErrorType.authentication);
+      expect(dupEmail.isNetworkError, isFalse);
+      expect(dupEmail.message.toLowerCase(), contains('sudah terdaftar'));
+
+      final badApiKey = AuthErrorClassifier.classify(
+        const AuthException('Invalid API key'),
+      );
+      expect(badApiKey.type, SolaterraAuthErrorType.configuration);
     });
   });
 }

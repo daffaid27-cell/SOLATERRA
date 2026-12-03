@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 
-/// Penyimpanan lokal khusus SOLA FARM (`solafarm_state_v1`).
+/// Penyimpanan lokal khusus SOLAFARM (`solafarm_state_v1`).
 ///
 /// Sepenuhnya terisolasi dari data budidaya nyata SOLAGROW (`solagrow_records`),
 /// SOLAHARVEST (`solaharvest_records`), dan seluruh modul SOLATERRA lainnya.

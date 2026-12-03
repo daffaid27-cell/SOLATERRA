@@ -4,7 +4,7 @@ import 'package:solaterra/features/solafarm/data/solafarm_catalog.dart';
 import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 import 'package:solaterra/features/solafarm/services/solafarm_storage_service.dart';
 
-/// Hasil satu interaksi di SOLA FARM (dipakai UI untuk umpan balik & animasi).
+/// Hasil satu interaksi di SOLAFARM (dipakai UI untuk umpan balik & animasi).
 class SolaFarmActionFeedback {
   final bool success;
   final String message;
@@ -33,7 +33,7 @@ class SolaFarmActionFeedback {
   });
 }
 
-/// Controller logika permainan edukatif **SOLA FARM**.
+/// Controller logika permainan edukatif **SOLAFARM**.
 ///
 /// Mengatur:
 /// - Pemilihan & pembukaan benih (5 komoditas awal).

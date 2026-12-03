@@ -806,7 +806,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Seluruh riwayat budidaya SOLAGROW, SOLACLIMATE, SOLA FARM, dan percakapan SOLALY tersimpan aman secara lokal di perangkat ini.',
+              'Seluruh riwayat budidaya SOLAGROW, SOLACLIMATE, SOLAFARM, dan percakapan SOLALY tersimpan aman secara lokal di perangkat ini.',
               style: TextStyle(fontSize: 12, color: Colors.black54),
             ),
           ],

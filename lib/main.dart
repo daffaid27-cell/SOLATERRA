@@ -567,7 +567,7 @@ class _HomePageState extends State<HomePage> {
 
                   const SizedBox(height: 16),
 
-                  // D2. KARTU AKSES SOLA FARM (VIRTUAL FARMING JOURNEY)
+                  // D2. KARTU AKSES SOLAFARM (VIRTUAL FARMING JOURNEY)
                   Material(
                     color: const Color(0xFFEAF5EC),
                     borderRadius: BorderRadius.circular(18),
@@ -604,7 +604,7 @@ class _HomePageState extends State<HomePage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'SOLA FARM',
+                                    'SOLAFARM',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,

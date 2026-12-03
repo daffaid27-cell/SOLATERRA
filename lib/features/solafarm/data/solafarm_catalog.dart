@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 
-/// Katalog data edukasi, 5 benih awal, kuis agronomi, dan definisi misi SOLA FARM.
+/// Katalog data edukasi, 5 benih awal, kuis agronomi, dan definisi misi SOLAFARM.
 class SolaFarmCatalog {
   SolaFarmCatalog._();
 
@@ -303,7 +303,7 @@ class SolaFarmCatalog {
     ),
   ];
 
-  /// Daftar misi harian & mingguan standar SOLA FARM.
+  /// Daftar misi harian & mingguan standar SOLAFARM.
   static List<FarmMission> buildMissions({
     required Map<String, int> progressMap,
     required Set<String> claimedIds,

@@ -210,8 +210,11 @@ class CloudSyncService {
           rows: [
             {
               'full_name': name.length >= 2 ? name : 'Pengguna SOLATERRA',
-              'username': account.username.isNotEmpty
-                  ? account.username.toLowerCase()
+              'username': account.username.trim().isNotEmpty
+                  ? account.username
+                      .trim()
+                      .replaceAll(RegExp(r'\s+'), ' ')
+                      .toLowerCase()
                   : 'user_${uid.replaceAll('-', '').substring(0, 8)}',
               'email': account.email,
               'role': decoded['role']?.toString() ?? 'Petani',
@@ -411,7 +414,7 @@ class CloudSyncService {
       },
     );
 
-    // 10. SOLA FARM State
+    // 10. SOLAFARM State
     final rawFarm = prefs.getString('solafarm_state_v1');
     if (rawFarm != null && rawFarm.trim().isNotEmpty) {
       final decoded = _tryDecodeMap(rawFarm);
@@ -616,7 +619,7 @@ class CloudSyncService {
       count += spaceRows.length;
     }
 
-    // 10. SOLA FARM
+    // 10. SOLAFARM
     final farmRow = await _gateway.fetchSingle(
       userId: uid,
       table: 'solafarm_states',

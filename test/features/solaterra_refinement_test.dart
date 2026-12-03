@@ -90,7 +90,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('1-4. SOLA FARM: Auto-read, Quiz Retry Anti-Farming, & 6 Animations', () {
+  group('1-4. SOLAFARM: Auto-read, Quiz Retry Anti-Farming, & 6 Animations', () {
     testWidgets('1. Materi otomatis Sudah Dibaca setelah selesai dibaca & persisten', (
       tester,
     ) async {
@@ -202,7 +202,7 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('4. Animasi 6 aktivitas SOLA FARM merender efek visual tanpa error', (
+    testWidgets('4. Animasi 6 aktivitas SOLAFARM merender efek visual tanpa error', (
       tester,
     ) async {
       final dummyPlant = FarmActivePlant(
@@ -469,6 +469,7 @@ void main() {
       expect(SolalyTopicGuard.isInScope('Bagaimana cara merawat cabai saat hujan?'), isTrue);
       expect(SolalyTopicGuard.isInScope('Tips analisis tanah agar pH stabil'), isTrue);
       expect(SolalyTopicGuard.isInScope('Cara menggunakan SOLASEED untuk cek bibit'), isTrue);
+      expect(SolalyTopicGuard.isInScope('Bagaimana cara main SOLAFARM?'), isTrue);
       expect(SolalyTopicGuard.isInScope('Bagaimana cara main SOLA FARM?'), isTrue);
 
       // Pertanyaan di luar cakupan -> DITOLAK dengan sopan

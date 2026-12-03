@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:solaterra/features/solafarm/data/solafarm_catalog.dart';
 import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 
-/// Panggung visual lahan pertanian virtual SOLA FARM dengan 4 tahap pertumbuhan
+/// Panggung visual lahan pertanian virtual SOLAFARM dengan 4 tahap pertumbuhan
 /// (Seed, Sprout, Mature Plant, Harvest) serta animasi interaktif untuk
 /// 6 aktivitas utama (menanam, menyiram, memupuk, membersihkan gulma,
 /// memeriksa tanaman, dan memanen).
@@ -158,7 +158,7 @@ class _SolaFarmSceneWidgetState extends State<SolaFarmSceneWidget>
                 ),
               ),
 
-              // Overlay animasi interaktif untuk semua 6 aktivitas SOLA FARM
+              // Overlay animasi interaktif untuk semua 6 aktivitas SOLAFARM
               if (effect != null)
                 Positioned.fill(
                   child: IgnorePointer(
@@ -499,7 +499,7 @@ class _FarmBackdropPainter extends CustomPainter {
   }
 }
 
-/// Overlay animasi interaktif untuk semua 6 aktivitas SOLA FARM.
+/// Overlay animasi interaktif untuk semua 6 aktivitas SOLAFARM.
 class _FarmActivityOverlayPainter extends CustomPainter {
   final FarmVisualEffectType effect;
   final double progress;

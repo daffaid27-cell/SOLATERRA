@@ -279,6 +279,7 @@ void main() {
       expect(find.text('Pusat Budidaya'), findsOneWidget);
       expect(find.text('KOMODITAS AKTIF'), findsNothing);
       expect(find.text('0 / 7 Tahap Selesai'), findsNothing);
+      expect(find.text('SOLAFARM'), findsNothing);
       expect(find.text('SOLA FARM'), findsNothing);
 
       // Pengguna tetap bisa langsung membuka tahap ke-7 (SOLAHARVEST) tanpa terkunci

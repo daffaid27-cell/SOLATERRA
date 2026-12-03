@@ -6,7 +6,7 @@ import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 import 'package:solaterra/features/solafarm/services/solafarm_controller.dart';
 import 'package:solaterra/features/solafarm/widgets/solafarm_scene_widget.dart';
 
-/// Halaman utama **SOLA FARM** ("Your Virtual Farming Journey").
+/// Halaman utama **SOLAFARM** ("Your Virtual Farming Journey").
 ///
 /// Menyediakan 5 bagian internal tanpa menambah tab utama SOLATERRA:
 /// 1. My Farm — lahan virtual, pemilihan benih, perawatan, pertumbuhan & panen.
@@ -166,7 +166,7 @@ class _SolaFarmPageState extends State<SolaFarmPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'SOLA FARM',
+                  'SOLAFARM',
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
@@ -1330,7 +1330,7 @@ class _SolaFarmPageState extends State<SolaFarmPage> {
   }
 }
 
-/// Lembar baca materi edukasi SOLA FARM.
+/// Lembar baca materi edukasi SOLAFARM.
 /// Status otomatis berubah menjadi "Sudah Dibaca" setelah pengguna menyelesaikan
 /// pembacaan (menggulir sampai akhir materi atau membaca seluruh poin kunci),
 /// tanpa memerlukan tombol manual "Tandai Sudah Dibaca".
@@ -1670,7 +1670,7 @@ class _EducationMaterialReaderSheetState
   }
 }
 
-/// Dialog kuis interaktif SOLA FARM yang mendukung pengulangan setelah salah,
+/// Dialog kuis interaktif SOLAFARM yang mendukung pengulangan setelah salah,
 /// menampilkan jawaban benar + penjelasan singkat, dan menjaga aturan anti-farming.
 class _SolaFarmQuizDialog extends StatefulWidget {
   final FarmEducationTopic topic;

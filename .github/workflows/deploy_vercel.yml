@@ -33,6 +33,16 @@ jobs:
 
           if [ -n "$CHECK_SUPABASE_URL" ]; then
             echo "SUPABASE_URL: AVAILABLE (length=${#CHECK_SUPABASE_URL})"
+            CLEAN_URL="${CHECK_SUPABASE_URL//$'\r'/}"
+            CLEAN_URL="${CLEAN_URL//$'\n'/}"
+            CLEAN_URL="${CLEAN_URL#"${CLEAN_URL%%[![:space:]]*}"}"
+            CLEAN_URL="${CLEAN_URL%"${CLEAN_URL##*[![:space:]]}"}"
+            if [[ "$CLEAN_URL" == https://* ]]; then
+              echo "SUPABASE_URL_FORMAT: VALID_HTTPS"
+            else
+              echo "SUPABASE_URL_FORMAT: INVALID (harus diawali https:// tanpa kutip)" >&2
+              MISSING=1
+            fi
           else
             echo "SUPABASE_URL: MISSING"
             MISSING=1

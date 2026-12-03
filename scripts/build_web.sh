@@ -7,12 +7,31 @@ flutter --version
 echo "==> Installing Flutter dependencies"
 flutter pub get
 
+sanitize_env_value() {
+  local val="$1"
+  val="${val//$'\r'/}"
+  val="${val//$'\n'/}"
+  val="${val#"${val%%[![:space:]]*}"}"
+  val="${val%"${val##*[![:space:]]}"}"
+  if [[ ( "$val" == \"*\" && "$val" == *\" ) || ( "$val" == \'*\' && "$val" == *\' ) ]]; then
+    val="${val:1:${#val}-2}"
+  fi
+  printf '%s' "$val"
+}
+
 DART_DEFINES=()
 if [[ -n "${SUPABASE_URL:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SUPABASE_URL=${SUPABASE_URL}")
+  CLEAN_SUPABASE_URL="$(sanitize_env_value "${SUPABASE_URL}")"
+  CLEAN_SUPABASE_URL="${CLEAN_SUPABASE_URL%/}"
+  if [[ -n "${CLEAN_SUPABASE_URL}" ]]; then
+    DART_DEFINES+=("--dart-define=SUPABASE_URL=${CLEAN_SUPABASE_URL}")
+  fi
 fi
 if [[ -n "${SUPABASE_ANON_KEY:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}")
+  CLEAN_SUPABASE_ANON_KEY="$(sanitize_env_value "${SUPABASE_ANON_KEY}")"
+  if [[ -n "${CLEAN_SUPABASE_ANON_KEY}" ]]; then
+    DART_DEFINES+=("--dart-define=SUPABASE_ANON_KEY=${CLEAN_SUPABASE_ANON_KEY}")
+  fi
 fi
 if [[ -n "${SOLATERRA_AI_BASE_URL:-}" ]]; then
   DART_DEFINES+=("--dart-define=SOLATERRA_AI_BASE_URL=${SOLATERRA_AI_BASE_URL}")

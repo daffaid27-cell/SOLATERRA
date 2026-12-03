@@ -29,9 +29,9 @@ class SolalyLocalResponder {
 
     final q = trimmed.toLowerCase();
 
-    // 0. SOLA FARM (pertanian virtual & edukasi).
+    // 0. SOLAFARM (pertanian virtual & edukasi).
     if (_containsAny(q, ['solafarm', 'sola farm', 'kuis', 'water point', 'misi harian'])) {
-      return 'Di **SOLA FARM**, Anda dapat belajar budidaya melalui simulasi lahan virtual, membaca materi edukasi (status otomatis tercatat sebagai Sudah Dibaca setelah selesai dibaca), mengerjakan kuis yang dapat diulang, dan mengumpulkan XP, Water Points, serta SOLA Coins.';
+      return 'Di **SOLAFARM**, Anda dapat belajar budidaya melalui simulasi lahan virtual, membaca materi edukasi (status otomatis tercatat sebagai Sudah Dibaca setelah selesai dibaca), mengerjakan kuis yang dapat diulang, dan mengumpulkan XP, Water Points, serta SOLA Coins.';
     }
 
     // 1. SOLASEED (evaluasi visual benih & bibit).

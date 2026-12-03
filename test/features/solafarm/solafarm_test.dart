@@ -18,7 +18,7 @@ void main() {
   });
 
   test(
-    '1–6. Alur penuh SOLA FARM: benih, 4 tahap pertumbuhan, perawatan, kuis, misi anti-klaim-ganda, level, badge, panen anti-duplikat & persistensi',
+    '1–6. Alur penuh SOLAFARM: benih, 4 tahap pertumbuhan, perawatan, kuis, misi anti-klaim-ganda, level, badge, panen anti-duplikat & persistensi',
     () async {
       expect(SolaFarmCatalog.seeds.length, 5);
       expect(SolaFarmCatalog.educationTopics.length, 8);
@@ -156,7 +156,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      // Pastikan Pusat Budidaya tidak menampilkan banner KOMODITAS AKTIF maupun SOLA FARM
+      // Pastikan Pusat Budidaya tidak menampilkan banner KOMODITAS AKTIF maupun SOLAFARM
       await tester.pumpWidget(
         MaterialApp(
           home: CultivationFlowPage(
@@ -168,9 +168,10 @@ void main() {
 
       expect(find.text('KOMODITAS AKTIF'), findsNothing);
       expect(find.text('0 / 7 Tahap Selesai'), findsNothing);
+      expect(find.text('SOLAFARM'), findsNothing);
       expect(find.text('SOLA FARM'), findsNothing);
 
-      // Buka SOLA FARM dari Beranda (HomePage)
+      // Buka SOLAFARM dari Beranda (HomePage)
       await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
       await tester.pumpAndSettle();
 
@@ -187,10 +188,13 @@ void main() {
       );
       await tester.ensureVisible(homeSolaFarm);
       await tester.pump();
+      expect(find.text('SOLAFARM'), findsOneWidget);
+      expect(find.text('SOLA FARM'), findsNothing);
       await tester.tap(homeSolaFarm);
       await tester.pumpAndSettle();
 
-      expect(find.text('SOLA FARM'), findsOneWidget);
+      expect(find.text('SOLAFARM'), findsOneWidget);
+      expect(find.text('SOLA FARM'), findsNothing);
       expect(find.text('Your Virtual Farming Journey'), findsOneWidget);
       expect(find.byKey(const Key('solafarm_virtual_scene')), findsOneWidget);
 

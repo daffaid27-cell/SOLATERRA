@@ -19,17 +19,55 @@ class SupabaseConfig {
 
   static bool _initialized = false;
 
-  static bool get isConfigured {
-    final trimmedUrl = url.trim();
-    final trimmedKey = anonKey.trim();
-    final uri = Uri.tryParse(trimmedUrl);
-    return trimmedUrl.isNotEmpty &&
-        trimmedKey.isNotEmpty &&
-        uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty &&
-        !trimmedUrl.contains('YOUR_PROJECT_REF');
+  /// Membersihkan nilai environment dari spasi/baris baru, tanda kutip berlebih,
+  /// dan trailing slash agar endpoint `/auth/v1/signup` tidak rusak oleh `//`.
+  static String sanitizeUrl(String raw) {
+    var value = raw.trim();
+    if ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))) {
+      if (value.length >= 2) {
+        value = value.substring(1, value.length - 1).trim();
+      }
+    }
+    return value.replaceFirst(RegExp(r'/+$'), '');
   }
+
+  /// Membersihkan anon/publishable key dari spasi/baris baru dan tanda kutip
+  /// berlebih yang dapat menyebabkan browser `fetch()` menolak header `apikey`.
+  static String sanitizeKey(String raw) {
+    var value = raw.trim();
+    if ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))) {
+      if (value.length >= 2) {
+        value = value.substring(1, value.length - 1).trim();
+      }
+    }
+    return value;
+  }
+
+  static String get normalizedUrl => sanitizeUrl(url);
+
+  static String get normalizedAnonKey => sanitizeKey(anonKey);
+
+  static bool isValidUrl(String raw) {
+    final cleaned = sanitizeUrl(raw);
+    if (cleaned.isEmpty || RegExp(r'\s').hasMatch(cleaned)) return false;
+    if (cleaned.contains('YOUR_PROJECT_REF')) return false;
+    final uri = Uri.tryParse(cleaned);
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+  }
+
+  static bool isValidAnonKey(String raw) {
+    final cleaned = sanitizeKey(raw);
+    if (cleaned.isEmpty || RegExp(r'[\r\n\s]').hasMatch(cleaned)) return false;
+    if (cleaned.contains('YOUR_SUPABASE_ANON_KEY')) return false;
+    return true;
+  }
+
+  static bool get isConfigured =>
+      isValidUrl(url) && isValidAnonKey(anonKey);
 
   static bool get isInitialized => _initialized;
 
@@ -37,8 +75,8 @@ class SupabaseConfig {
     if (_initialized) return true;
     if (!isConfigured) return false;
     await Supabase.initialize(
-      url: url.trim(),
-      publishableKey: anonKey.trim(),
+      url: normalizedUrl,
+      publishableKey: normalizedAnonKey,
       authOptions: const FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce,
       ),

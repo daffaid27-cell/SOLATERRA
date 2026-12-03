@@ -116,12 +116,10 @@ class _AuthPageState extends State<AuthPage> {
     } on SolaterraAuthException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(
-        () => _errorMessage =
-            'Terjadi kesalahan saat menghubungi server autentikasi. Periksa koneksi Anda.',
-      );
+      final classified = AuthErrorClassifier.classify(e);
+      setState(() => _errorMessage = classified.message);
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -259,7 +257,7 @@ class _AuthPageState extends State<AuthPage> {
                               enabled: !_isSubmitting,
                               decoration: _inputDecoration(
                                 label: 'Username Unik',
-                                hint: 'Contoh: budi_tani',
+                                hint: 'Contoh: petani muda',
                                 icon: Icons.alternate_email_rounded,
                               ),
                               validator: AuthValidators.validateUsername,
