@@ -1,5 +1,6 @@
-import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solacare/models/care_record.dart';
 import 'package:solaterra/features/solacare/services/care_ai_service.dart';
 import 'package:solaterra/features/solacare/services/care_storage_service.dart';
@@ -58,15 +59,43 @@ class CareAnalysisRunner {
     return normalized;
   }
 
-  /// Menjalankan analisis AI untuk [record] yang fotonya sudah tersimpan
-  /// permanen, lalu memperbarui status dan hasilnya melalui [storageService].
+  /// Menjalankan analisis AI untuk [record] secara lintas platform (baik dari
+  /// [imageBytes] di Web/RAM, [record.imagePath] lokal, maupun unduhan privat [record.cloudPhotoPath]),
+  /// serta mengunggah foto privat jika belum memiliki `cloudPhotoPath`.
   Future<CareAnalysisOutcome> runOnExistingRecord(
     CareRecord record, {
+    Uint8List? imageBytes,
+    String fileName = 'plant.jpg',
+    CloudSyncService? cloudSyncService,
     bool markPendingInStorage = true,
     void Function(CareRecord pendingRecord)? onPendingSaved,
     String? successMessage,
   }) async {
-    if (!await File(record.imagePath).exists()) {
+    final sync = cloudSyncService ?? CloudSyncService.instance;
+    if (imageBytes != null && imageBytes.isNotEmpty) {
+      await sync.cacheSessionPhotoBytes(
+        moduleName: 'solacare',
+        recordId: record.id,
+        bytes: imageBytes,
+        fileName: fileName,
+      );
+    }
+
+    final resolvedPhoto = (imageBytes != null && imageBytes.isNotEmpty)
+        ? (bytes: imageBytes, fileName: fileName)
+        : await (() async {
+            final entry = await sync.resolvePhotoBytes(
+              localPath: record.imagePath,
+              cloudPhotoPath: record.cloudPhotoPath,
+              cacheModule: 'solacare',
+              cacheRecordId: record.id,
+            );
+            return entry == null
+                ? null
+                : (bytes: entry.bytes, fileName: entry.fileName);
+          })();
+
+    if (resolvedPhoto == null || resolvedPhoto.bytes.isEmpty) {
       return CareAnalysisOutcome(
         record: record,
         isSuccess: false,
@@ -75,13 +104,50 @@ class CareAnalysisRunner {
       );
     }
 
-    var activeRecord = record;
-    if (markPendingInStorage) {
-      activeRecord = record.copyWith(
-        analysisStatus: 'Sedang Dianalisis',
-        clearErrorMessage: true,
+    var uploadedCloudPath = record.cloudPhotoPath;
+    String? uploadWarning;
+    if ((uploadedCloudPath == null || uploadedCloudPath.isEmpty) &&
+        sync.isCloudReady) {
+      uploadedCloudPath = await sync.uploadModulePhotoBytes(
+        moduleName: 'solacare',
+        recordId: record.id,
+        bytes: resolvedPhoto.bytes,
+        fileName: resolvedPhoto.fileName,
+        existingCloudPath: record.cloudPhotoPath,
+        onError: (msg) => uploadWarning = msg,
       );
-      await storageService.updateRecord(activeRecord);
+    }
+
+    var activeRecord = record.copyWith(cloudPhotoPath: uploadedCloudPath);
+    if (markPendingInStorage ||
+        uploadedCloudPath != record.cloudPhotoPath) {
+      activeRecord = activeRecord.copyWith(
+        analysisStatus: markPendingInStorage
+            ? 'Sedang Dianalisis'
+            : activeRecord.analysisStatus,
+        clearErrorMessage: markPendingInStorage,
+      );
+      try {
+        await storageService.updateRecord(activeRecord);
+      } catch (_) {
+        if (uploadedCloudPath != record.cloudPhotoPath) {
+          await sync.rollbackFailedPhotoSave(
+            uploadedCloudPath: uploadedCloudPath,
+            preservedOldCloudPath: record.cloudPhotoPath,
+          );
+        }
+        rethrow;
+      }
+      if (uploadedCloudPath != null &&
+          uploadedCloudPath.isNotEmpty &&
+          record.cloudPhotoPath != null &&
+          record.cloudPhotoPath!.isNotEmpty &&
+          uploadedCloudPath != record.cloudPhotoPath) {
+        await sync.commitPhotoReplacement(
+          oldCloudPath: record.cloudPhotoPath,
+          newCloudPath: uploadedCloudPath,
+        );
+      }
       onPendingSaved?.call(activeRecord);
     }
 
@@ -91,9 +157,10 @@ class CareAnalysisRunner {
               ? 'auto'
               : 'manual';
 
-      final result = await aiService.analyzePlantImage(
-        imagePath: activeRecord.imagePath,
+      final result = await aiService.analyzePlantBytes(
+        bytes: resolvedPhoto.bytes,
         plantType: activeRecord.plantType,
+        fileName: resolvedPhoto.fileName,
         analysisMode: analysisMode,
       );
 
@@ -117,10 +184,16 @@ class CareAnalysisRunner {
         message = successMessage ?? 'Analisis $displayPlant selesai!';
       }
 
+      final finalMessage = (uploadWarning != null &&
+              (updatedRecord.cloudPhotoPath == null ||
+                  updatedRecord.cloudPhotoPath!.isEmpty))
+          ? '$message (Foto tersimpan lokal dan akan disinkronkan saat online.)'
+          : message;
+
       return CareAnalysisOutcome(
         record: updatedRecord,
         isSuccess: true,
-        message: message,
+        message: finalMessage,
       );
     } catch (error) {
       final message = error is CareAiException

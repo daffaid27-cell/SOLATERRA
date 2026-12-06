@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaspace/models/space_plan_record.dart';
 
 /// Layanan penyimpanan lokal untuk riwayat rencana lahan SOLASPACE.
@@ -85,12 +86,19 @@ class SpaceStorageService {
 
   /// Menyimpan daftar [SpacePlanRecord] ke [SharedPreferences] setelah
   /// memastikan tidak ada ID kosong maupun ID duplikat.
-  Future<void> saveRecords(List<SpacePlanRecord> records) async {
+  Future<void> saveRecords(
+    List<SpacePlanRecord> records, {
+    Iterable<String> deletedIds = const [],
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final deduplicated = _deduplicateRecords(records);
     final encoded =
         jsonEncode(deduplicated.map((item) => item.toJson()).toList());
     await prefs.setString(_storageKey, encoded);
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: _storageKey,
+      deletedClientIds: deletedIds,
+    );
   }
 
   /// Menyimpan atau memperbarui [record] berdasarkan `id`:
@@ -188,7 +196,7 @@ class SpaceStorageService {
     final updated = records.where((item) => item.id != id).toList();
     if (updated.length == records.length) return records;
 
-    await saveRecords(updated);
+    await saveRecords(updated, deletedIds: [id]);
     return updated;
   }
 }

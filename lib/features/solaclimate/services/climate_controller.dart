@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
 import 'package:solaterra/features/solaclimate/models/climate_history.dart';
 import 'package:solaterra/features/solaclimate/models/climate_insight.dart';
@@ -182,6 +183,9 @@ class ClimateController extends ChangeNotifier {
     try {
       final prefs = await _prefsProvider();
       await prefs.setString(_selectedCropPrefsKey, cropId.name);
+      await CloudSyncService.instance.notifyLocalChange(
+        localKey: _selectedCropPrefsKey,
+      );
     } catch (_) {
       // Abaikan kegagalan persistensi ringan; state sesi tetap berjalan.
     }

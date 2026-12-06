@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
 import 'package:solaterra/features/solacare/models/care_analysis_result.dart';
 import 'package:solaterra/features/solacare/services/care_ai_config.dart';
 
@@ -41,23 +43,61 @@ class CareAiService {
     }
   }
 
-  /// Membaca foto permanen di [imagePath], memvalidasi ukuran, lalu mengirim
-  /// payload Base64 beserta mode & konteks [plantType] ke endpoint backend proxy.
+  /// Membaca foto permanen di [imagePath] (platform non-Web), memvalidasi ukuran,
+  /// lalu mengirim melalui [analyzePlantBytes].
   Future<CareAnalysisResult> analyzePlantImage({
     required String imagePath,
     required String plantType,
     String? analysisMode,
   }) async {
+    _validateEndpoint();
+    if (imagePath.trim().isEmpty) {
+      throw const CareAiException('Path file foto tanaman tidak valid.');
+    }
+    if (!localPhotoFileExistsSync(imagePath)) {
+      throw const CareAiException(
+        'File foto tanaman tidak ditemukan di penyimpanan permanen.',
+      );
+    }
+
+    final bytes = await readLocalPhotoBytesIfExists(imagePath);
+    if (bytes == null) {
+      throw const CareAiException(
+        'Gagal membaca file foto tanaman dari penyimpanan perangkat.',
+      );
+    }
+    return analyzePlantBytes(
+      bytes: bytes,
+      plantType: plantType,
+      fileName: imagePath,
+      analysisMode: analysisMode,
+    );
+  }
+
+  /// Menganalisis foto tanaman langsung dari [bytes] (kompatibel Android, iOS, & Web).
+  Future<CareAnalysisResult> analyzePlantBytes({
+    required Uint8List bytes,
+    required String plantType,
+    String fileName = 'plant.jpg',
+    String? analysisMode,
+  }) async {
     final uri = _validateEndpoint();
-    final imageFile = await _validateImageFile(imagePath);
+    if (bytes.isEmpty) {
+      throw const CareAiException('File foto tanaman kosong atau rusak.');
+    }
+    if (bytes.length > CareAiConfig.maxImageBytes) {
+      throw const CareAiException(
+        'Ukuran foto melebihi batas maksimal 4 MB. Gunakan foto yang lebih kecil.',
+      );
+    }
+
     final effectiveMode =
         analysisMode ?? (plantType == autoDetectLabel ? 'auto' : 'manual');
 
-    final bytes = await _readImageBytes(imageFile);
     final payload = jsonEncode({
       'analysisMode': effectiveMode,
       'plantType': plantType,
-      'mimeType': _resolveMimeType(imagePath),
+      'mimeType': _resolveMimeType(fileName),
       'imageBase64': base64Encode(bytes),
     });
 
@@ -81,40 +121,6 @@ class CareAiService {
       );
     }
     return uri;
-  }
-
-  Future<File> _validateImageFile(String imagePath) async {
-    if (imagePath.trim().isEmpty) {
-      throw const CareAiException('Path file foto tanaman tidak valid.');
-    }
-
-    final file = File(imagePath);
-    if (!await file.exists()) {
-      throw const CareAiException(
-        'File foto tanaman tidak ditemukan di penyimpanan permanen.',
-      );
-    }
-
-    final fileSize = await file.length();
-    if (fileSize <= 0) {
-      throw const CareAiException('File foto tanaman kosong atau rusak.');
-    }
-    if (fileSize > CareAiConfig.maxImageBytes) {
-      throw const CareAiException(
-        'Ukuran foto melebihi batas maksimal 4 MB. Gunakan foto yang lebih kecil.',
-      );
-    }
-    return file;
-  }
-
-  Future<List<int>> _readImageBytes(File file) async {
-    try {
-      return await file.readAsBytes();
-    } on FileSystemException {
-      throw const CareAiException(
-        'Gagal membaca file foto tanaman dari penyimpanan perangkat.',
-      );
-    }
   }
 
   String _resolveMimeType(String imagePath) {
@@ -143,14 +149,17 @@ class CareAiService {
       throw const CareAiException(
         'Waktu tunggu analisis AI habis. Periksa koneksi internet dan coba lagi.',
       );
-    } on SocketException {
-      throw const CareAiException(
-        'Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda.',
-      );
     } on http.ClientException {
       throw const CareAiException(
         'Gagal menghubungi layanan AI. Periksa koneksi jaringan Anda.',
       );
+    } catch (e) {
+      if (e.toString().contains('SocketException')) {
+        throw const CareAiException(
+          'Tidak dapat terhubung ke server AI. Periksa koneksi internet Anda.',
+        );
+      }
+      rethrow;
     }
   }
 

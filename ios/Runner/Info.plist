@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>SOLATERRA memerlukan akses kamera untuk memotret tanaman, benih, tanah, dan lokasi kebun agar dapat dianalisis oleh fitur AI SOLACARE, SOLASEED, SOLASOIL, dan SOLASPACE.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SOLATERRA memerlukan akses galeri foto untuk memilih foto tanaman, benih, tanah, lokasi kebun, dan foto profil yang akan dianalisis atau disimpan di akun Anda.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

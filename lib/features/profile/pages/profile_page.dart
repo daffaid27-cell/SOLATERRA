@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/profile/models/user_profile.dart';
 import 'package:solaterra/features/profile/services/user_profile_service.dart';
 
@@ -42,11 +43,14 @@ class _ProfilePageState extends State<ProfilePage> {
   UserProfile _profile = const UserProfile();
   UserAvatarPreset _draftAvatarPreset = UserAvatarPreset.leaf;
   String? _draftAvatarBase64;
+  String? _draftAvatarStoragePath;
+  String? _draftAvatarSyncHash;
   String _draftRole = UserProfile.roleOptions.first;
 
   bool _isLoading = true;
   bool _isEditing = false;
   bool _isSaving = false;
+  bool _isManualSyncing = false;
   String? _statusMessage;
   bool _statusIsError = false;
 
@@ -84,6 +88,8 @@ class _ProfilePageState extends State<ProfilePage> {
         : UserProfile.roleOptions.first;
     _draftAvatarPreset = profile.avatarPreset;
     _draftAvatarBase64 = profile.avatarBase64;
+    _draftAvatarStoragePath = profile.avatarStoragePath;
+    _draftAvatarSyncHash = profile.avatarSyncHash;
   }
 
   void _startEditing() {
@@ -125,6 +131,8 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() {
         _draftAvatarBase64 = base64Encode(bytes);
+        _draftAvatarStoragePath = null;
+        _draftAvatarSyncHash = null;
         _statusMessage = null;
         _statusIsError = false;
       });
@@ -160,6 +168,10 @@ class _ProfilePageState extends State<ProfilePage> {
         avatarPreset: _draftAvatarPreset,
         avatarBase64: _draftAvatarBase64,
         clearAvatarBase64: _draftAvatarBase64 == null,
+        avatarStoragePath: _draftAvatarStoragePath,
+        clearAvatarStoragePath: _draftAvatarStoragePath == null,
+        avatarSyncHash: _draftAvatarSyncHash,
+        clearAvatarSyncHash: _draftAvatarSyncHash == null,
       );
       final saved = await widget.service.saveProfile(updated);
       if (!mounted) return;
@@ -210,6 +222,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final activePreset = _isEditing
         ? _draftAvatarPreset
         : _profile.avatarPreset;
+
+    final activeAvatarStoragePath =
+        _isEditing ? _draftAvatarStoragePath : _profile.avatarStoragePath;
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -272,6 +287,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       children: [
                         _buildAvatarWidget(
                           bytes: avatarBytes,
+                          cloudPhotoPath: activeAvatarStoragePath,
                           preset: activePreset,
                           size: 64,
                         ),
@@ -410,11 +426,15 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (widget.authAccount != null) ...[
                     _ProfileMenuTile(
                       key: const Key('profile_sync_now_button'),
-                      icon: Icons.cloud_sync_outlined,
-                      title: 'Sinkronkan Data Cloud',
+                      icon: _isManualSyncing
+                          ? Icons.sync_rounded
+                          : Icons.cloud_sync_outlined,
+                      title: _isManualSyncing
+                          ? 'Menyinkronkan Cloud...'
+                          : 'Sinkronkan Data Cloud',
                       subtitle:
                           'Akun ${widget.authAccount!.handleLabel} (${widget.authAccount!.email})',
-                      onTap: _triggerManualSync,
+                      onTap: _isManualSyncing ? () {} : _triggerManualSync,
                     ),
                     const SizedBox(height: 4),
                     SizedBox(
@@ -454,9 +474,20 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildAvatarWidget({
     required Uint8List? bytes,
+    String? cloudPhotoPath,
     required UserAvatarPreset preset,
     required double size,
   }) {
+    final presetFallback = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: preset.color,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Icon(preset.icon, color: Colors.white, size: size * 0.52),
+    );
+
     if (bytes != null) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -468,15 +499,19 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       );
     }
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: preset.color,
+    if (cloudPhotoPath != null && cloudPhotoPath.trim().isNotEmpty) {
+      return ClipRRect(
         borderRadius: BorderRadius.circular(20),
-      ),
-      child: Icon(preset.icon, color: Colors.white, size: size * 0.52),
-    );
+        child: CloudPhotoImage(
+          cloudPhotoPath: cloudPhotoPath,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          placeholder: presetFallback,
+        ),
+      );
+    }
+    return presetFallback;
   }
 
   Widget _buildEditFormCard(Uint8List? avatarBytes) {
@@ -526,51 +561,62 @@ class _ProfilePageState extends State<ProfilePage> {
                 for (final preset in UserAvatarPreset.values)
                   ChoiceChip(
                     key: Key('profile_avatar_preset_${preset.name}'),
-                    selected:
-                        _draftAvatarBase64 == null &&
-                        _draftAvatarPreset == preset,
-                    onSelected: (_) {
-                      setState(() {
-                        _draftAvatarPreset = preset;
-                        _draftAvatarBase64 = null;
-                      });
-                    },
-                    avatar: Icon(
-                      preset.icon,
-                      size: 15,
-                      color:
+                      selected:
                           _draftAvatarBase64 == null &&
-                              _draftAvatarPreset == preset
-                          ? Colors.white
-                          : preset.color,
+                          _draftAvatarStoragePath == null &&
+                          _draftAvatarPreset == preset,
+                      onSelected: (_) {
+                        setState(() {
+                          _draftAvatarPreset = preset;
+                          _draftAvatarBase64 = null;
+                          _draftAvatarStoragePath = null;
+                          _draftAvatarSyncHash = null;
+                        });
+                      },
+                      avatar: Icon(
+                        preset.icon,
+                        size: 15,
+                        color:
+                            _draftAvatarBase64 == null &&
+                                _draftAvatarStoragePath == null &&
+                                _draftAvatarPreset == preset
+                            ? Colors.white
+                            : preset.color,
+                      ),
+                      label: Text(preset.label),
+                      selectedColor: preset.color,
+                      labelStyle: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            _draftAvatarBase64 == null &&
+                                _draftAvatarStoragePath == null &&
+                                _draftAvatarPreset == preset
+                            ? Colors.white
+                            : Colors.black87,
+                      ),
+                      showCheckmark: false,
                     ),
-                    label: Text(preset.label),
-                    selectedColor: preset.color,
-                    labelStyle: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color:
-                          _draftAvatarBase64 == null &&
-                              _draftAvatarPreset == preset
-                          ? Colors.white
-                          : Colors.black87,
-                    ),
-                    showCheckmark: false,
-                  ),
                 OutlinedButton.icon(
                   key: const Key('profile_pick_photo_button'),
                   onPressed: _isSaving ? null : _pickAvatarPhoto,
                   icon: const Icon(Icons.photo_library_outlined, size: 15),
                   label: Text(
-                    avatarBytes != null ? 'Ganti Foto' : 'Pilih Foto',
+                    (avatarBytes != null || _draftAvatarStoragePath != null)
+                        ? 'Ganti Foto'
+                        : 'Pilih Foto',
                   ),
                 ),
-                if (avatarBytes != null)
+                if (avatarBytes != null || _draftAvatarStoragePath != null)
                   TextButton(
                     key: const Key('profile_remove_photo_button'),
                     onPressed: _isSaving
                         ? null
-                        : () => setState(() => _draftAvatarBase64 = null),
+                        : () => setState(() {
+                            _draftAvatarBase64 = null;
+                            _draftAvatarStoragePath = null;
+                            _draftAvatarSyncHash = null;
+                          }),
                     child: const Text('Hapus Foto'),
                   ),
               ],
@@ -714,27 +760,39 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _triggerManualSync() async {
     final account = widget.authAccount;
-    if (account == null) return;
-    final report = await CloudSyncService.instance.syncNow(account);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          report.success
-              ? 'Sinkronisasi cloud berhasil (${report.uploadedCount} diunggah, ${report.downloadedCount} dimuat).'
-              : (report.errorMessage ?? 'Sinkronisasi cloud gagal.'),
+    if (account == null || _isManualSyncing) return;
+    setState(() => _isManualSyncing = true);
+    try {
+      final report = await CloudSyncService.instance.syncNow(account);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            report.success
+                ? (report.errorMessage ??
+                    'Sinkronisasi cloud berhasil (${report.uploadedCount} diunggah, ${report.downloadedCount} dimuat).')
+                : (report.errorMessage ?? 'Sinkronisasi cloud gagal.'),
+          ),
+          backgroundColor: report.success
+              ? _forestGreen
+              : const Color(0xFFB71C1C),
         ),
-        backgroundColor: report.success
-            ? _forestGreen
-            : const Color(0xFFB71C1C),
-      ),
-    );
-    if (report.success) {
-      await _loadProfile();
+      );
+      if (report.success) {
+        await _loadProfile();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isManualSyncing = false);
+      }
     }
   }
 
   Future<void> _confirmAndLogout() async {
+    final hasPending = await CloudSyncService.instance.hasPendingLocalChanges(
+      widget.authAccount?.userId,
+    );
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -748,9 +806,15 @@ class _ProfilePageState extends State<ProfilePage> {
             color: _forestGreen,
           ),
         ),
-        content: const Text(
-          'Sesi login dan cache lokal pada perangkat ini akan dibersihkan. Seluruh data yang sudah tersinkron tetap aman tersimpan di akun cloud Anda.',
-          style: TextStyle(fontSize: 12.5, color: Colors.black87, height: 1.45),
+        content: Text(
+          hasPending
+              ? 'Masih ada perubahan lokal yang belum tersinkron ke cloud. Saat keluar, perubahan akan coba dikirim terlebih dahulu atau diamankan untuk login akun ini berikutnya.'
+              : 'Sesi login dan cache lokal pada perangkat ini akan dibersihkan. Seluruh data yang sudah tersinkron tetap aman tersimpan di akun cloud Anda.',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: Colors.black87,
+            height: 1.45,
+          ),
         ),
         actions: [
           TextButton(
@@ -769,7 +833,17 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (confirmed == true && widget.onLogout != null) {
-      await widget.onLogout!();
+      try {
+        await widget.onLogout!();
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal keluar dari akun: $e'),
+            backgroundColor: const Color(0xFFB71C1C),
+          ),
+        );
+      }
     }
   }
 

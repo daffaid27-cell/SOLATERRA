@@ -91,9 +91,7 @@ class SoilStorageService {
         storageKey,
         jsonEncode(updated.map((e) => e.toJson()).toList()),
       );
-      if (CloudSyncService.instance.isCloudReady) {
-        unawaited(CloudSyncService.instance.pushLocalChanges());
-      }
+      await CloudSyncService.instance.notifyLocalChange(localKey: storageKey);
       return updated;
     });
   }
@@ -103,6 +101,7 @@ class SoilStorageService {
   Future<List<SoilAnalysisRecord>> deleteRecord(String id) {
     return _runSerializedWrite(() async {
       final existing = await loadRecords();
+      final removed = existing.where((e) => e.id == id).toList();
       final updated = existing.where((e) => e.id != id).toList()
         ..sort(_compareDesc);
 
@@ -111,9 +110,20 @@ class SoilStorageService {
         storageKey,
         jsonEncode(updated.map((e) => e.toJson()).toList()),
       );
-      if (CloudSyncService.instance.isCloudReady) {
-        unawaited(CloudSyncService.instance.pushLocalChanges());
-      }
+      await CloudSyncService.instance.notifyLocalChange(
+        localKey: storageKey,
+        deletedItems: removed
+            .map(
+              (r) => (
+                clientId: r.id,
+                cloudPhotoPaths: <String>[
+                  if (r.cloudPhotoPath != null && r.cloudPhotoPath!.isNotEmpty)
+                    r.cloudPhotoPath!,
+                ],
+              ),
+            )
+            .toList(),
+      );
       return updated;
     });
   }
@@ -147,8 +157,23 @@ class SoilStorageService {
   /// Menghapus seluruh riwayat SOLASOIL saja tanpa menyentuh data modul lain.
   Future<void> clearHistory() {
     return _runSerializedWrite(() async {
+      final existing = await loadRecords();
       final prefs = await _prefsProvider();
-      await prefs.remove(storageKey);
+      await prefs.setString(storageKey, '[]');
+      await CloudSyncService.instance.notifyLocalChange(
+        localKey: storageKey,
+        deletedItems: existing
+            .map(
+              (r) => (
+                clientId: r.id,
+                cloudPhotoPaths: <String>[
+                  if (r.cloudPhotoPath != null && r.cloudPhotoPath!.isNotEmpty)
+                    r.cloudPhotoPath!,
+                ],
+              ),
+            )
+            .toList(),
+      );
     });
   }
 }

@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaclimate/models/climate_location.dart';
 
 /// Hasil resolusi nama wilayah (kota/kabupaten dan provinsi).
@@ -345,6 +346,7 @@ class ClimateLocationService {
   Future<void> savePreferences(ClimateLocationPreferences preferences) async {
     final prefs = await _prefsProvider();
     await prefs.setString(_prefsKey, jsonEncode(preferences.toJson()));
+    await CloudSyncService.instance.notifyLocalChange(localKey: _prefsKey);
   }
 
   /// Memeriksa status layanan GPS dan izin lokasi saat ini tanpa memicu dialog OS.

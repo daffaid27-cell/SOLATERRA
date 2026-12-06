@@ -109,8 +109,11 @@ class SolaFarmController extends ChangeNotifier {
     final today = _todayKey();
 
     var nextState = loaded;
-    if (loaded.missionDateKey != today) {
-      // Reset hanya misi harian saat berganti hari; pertahankan misi mingguan, XP, level, coins, badges, dan tanaman.
+    final isNewerDay = loaded.missionDateKey.isEmpty ||
+        today.compareTo(loaded.missionDateKey) > 0;
+    if (isNewerDay) {
+      // Reset hanya misi harian saat tanggal benar-benar maju (tahan mundur jam perangkat);
+      // pertahankan misi mingguan, XP, level, coins, badges, dan tanaman.
       final keptProgress = <String, int>{};
       final keptClaimed = <String>{};
       for (final entry in loaded.missionProgressMap.entries) {

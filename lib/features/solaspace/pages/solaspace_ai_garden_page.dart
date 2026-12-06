@@ -1,10 +1,15 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_size_guard.dart';
+import 'package:solaterra/features/cloud_sync/services/session_photo_memory_cache.dart';
+import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/solaspace/models/garden_plan_record.dart';
 import 'package:solaterra/features/solaspace/models/garden_planner_request.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_ai_garden_result_page.dart';
@@ -22,13 +27,18 @@ import 'package:solaterra/features/solaspace/widgets/space_layout_canvas.dart';
 class SolaspaceAiGardenPage extends StatefulWidget {
   final GardenStorageService? storageService;
   final GardenAiService? aiService;
+  final CloudSyncService? cloudSyncService;
   final Future<XFile?> Function(ImageSource source)? imagePickerOverride;
+  final Future<CrossPlatformPickedPhoto?> Function(ImageSource source)?
+      onPickPhoto;
 
   const SolaspaceAiGardenPage({
     super.key,
     this.storageService,
     this.aiService,
+    this.cloudSyncService,
     this.imagePickerOverride,
+    this.onPickPhoto,
   });
 
   @override
@@ -40,10 +50,11 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
 
   late final GardenStorageService _storageService;
   late final GardenAiService _aiService;
+  late final CloudSyncService _syncService;
   late final bool _ownsAiService;
   late final GardenAnalysisRunner _runner;
 
-  XFile? _selectedImage;
+  CrossPlatformPickedPhoto? _selectedPhoto;
   List<GardenPlanRecord> _records = const [];
   List<String> _formErrors = const [];
   bool _isLoadingHistory = true;
@@ -59,6 +70,7 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
     _storageService = widget.storageService ?? const GardenStorageService();
     _ownsAiService = widget.aiService == null;
     _aiService = widget.aiService ?? GardenAiService();
+    _syncService = widget.cloudSyncService ?? CloudSyncService.instance;
     _runner = GardenAnalysisRunner(
       aiService: _aiService,
       storageService: _storageService,
@@ -107,28 +119,63 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
     });
 
     try {
-      final XFile? picked = widget.imagePickerOverride != null
-          ? await widget.imagePickerOverride!(source)
-          : await _picker.pickImage(
-              source: source,
-              imageQuality: 85,
-              maxWidth: 1600,
-            );
+      CrossPlatformPickedPhoto? pickedPhoto;
+      if (widget.onPickPhoto != null) {
+        pickedPhoto = await widget.onPickPhoto!(source);
+      } else {
+        final XFile? picked = widget.imagePickerOverride != null
+            ? await widget.imagePickerOverride!(source)
+            : await _picker.pickImage(
+                source: source,
+                imageQuality: 85,
+                maxWidth: 1600,
+              );
+        if (picked != null) {
+          final bytes = (!kIsWeb && picked.path.trim().isNotEmpty
+                  ? readLocalPhotoBytesIfExistsSync(picked.path)
+                  : null) ??
+              await picked.readAsBytes();
+          if (bytes.isEmpty) {
+            if (!mounted) return;
+            _showSnack('File foto tidak dapat diakses atau kosong.', isError: true);
+            return;
+          }
+          pickedPhoto = CrossPlatformPickedPhoto(
+            bytes: bytes,
+            fileName: picked.name.isNotEmpty ? picked.name : 'garden_photo.jpg',
+            localPath: kIsWeb ? null : picked.path,
+          );
+        }
+      }
 
       if (!mounted) return;
 
-      if (picked == null) {
+      if (pickedPhoto == null) {
         _showSnack('Pemilihan foto dibatalkan.');
         return;
       }
 
-      if (!await File(picked.path).exists()) {
-        _showSnack('File foto tidak dapat diakses.', isError: true);
+      try {
+        pickedPhoto = await PhotoSizeGuard.preparePicked(pickedPhoto);
+      } on PhotoTooLargeException catch (e) {
+        if (!mounted) return;
+        _showSnack(e.message, isError: true);
         return;
       }
+      if (!mounted) return;
+      if (pickedPhoto.wasCompressed) {
+        final from = ((pickedPhoto.originalSizeBytes ?? 0) / (1024 * 1024))
+            .toStringAsFixed(1);
+        final to =
+            (pickedPhoto.bytes.length / (1024 * 1024)).toStringAsFixed(1);
+        _showSnack(
+          'Foto dikompres otomatis dari $from MB menjadi $to MB agar dapat dianalisis.',
+        );
+      }
 
+      final selected = pickedPhoto;
       setState(() {
-        _selectedImage = picked;
+        _selectedPhoto = selected;
       });
     } on PlatformException catch (e) {
       if (!mounted) return;
@@ -167,14 +214,14 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
   void _removeSelectedImage() {
     if (_isBusy) return;
     setState(() {
-      _selectedImage = null;
+      _selectedPhoto = null;
     });
   }
 
   Future<void> _submitAnalysis() async {
     if (_isBusy) return;
 
-    final picked = _selectedImage;
+    final picked = _selectedPhoto;
     if (picked == null) {
       setState(() {
         _formErrors = const [
@@ -191,15 +238,42 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
 
     try {
       final GardenPlanRecord draftRecord;
+      String? cloudPhotoPath;
       try {
-        final permanentPath =
-            await _storageService.saveImagePermanently(picked.path);
+        final permanentPath = kIsWeb
+            ? ''
+            : picked.wasCompressed
+                ? await _storageService.saveImageBytesPermanently(
+                    picked.bytes,
+                    fileName: picked.fileName,
+                  )
+                : (picked.localPath?.trim().isNotEmpty ?? false)
+                    ? await _storageService.saveImagePermanently(
+                        picked.localPath!,
+                      )
+                    : '';
         final now = DateTime.now();
+        final recordId = now.microsecondsSinceEpoch.toString();
+        await _syncService.cacheSessionPhotoBytes(
+          moduleName: 'solaspace',
+          recordId: recordId,
+          bytes: picked.bytes,
+          fileName: picked.fileName,
+        );
+        cloudPhotoPath = _syncService.isCloudReady
+            ? await _syncService.uploadModulePhotoBytes(
+                moduleName: 'solaspace',
+                recordId: recordId,
+                bytes: picked.bytes,
+                fileName: picked.fileName,
+              )
+            : null;
 
         draftRecord = GardenPlanRecord(
-          id: now.microsecondsSinceEpoch.toString(),
+          id: recordId,
           title: 'Analisis Kebun (Deteksi AI)',
           imagePath: permanentPath,
+          cloudPhotoPath: cloudPhotoPath,
           createdAt: now,
           input: const GardenPlannerInput(),
           analysisStatus: GardenAnalysisStatus.analyzing,
@@ -209,6 +283,11 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
         if (!mounted) return;
         setState(() => _records = saved);
       } catch (_) {
+        if (cloudPhotoPath != null && cloudPhotoPath.isNotEmpty) {
+          await _syncService.rollbackFailedPhotoSave(
+            uploadedCloudPath: cloudPhotoPath,
+          );
+        }
         if (!mounted) return;
         _showSnack(
           'Gagal menyimpan foto lokasi ke penyimpanan perangkat.',
@@ -218,10 +297,15 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
       }
 
       try {
-        await _executeAndOpenResult(draftRecord, markPendingInStorage: false);
+        await _executeAndOpenResult(
+          draftRecord,
+          imageBytes: picked.bytes,
+          fileName: picked.fileName,
+          markPendingInStorage: false,
+        );
       } finally {
         if (mounted) {
-          setState(() => _selectedImage = null);
+          setState(() => _selectedPhoto = null);
         }
       }
     } finally {
@@ -245,10 +329,15 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
 
   Future<void> _executeAndOpenResult(
     GardenPlanRecord target, {
+    Uint8List? imageBytes,
+    String fileName = 'garden.jpg',
     required bool markPendingInStorage,
   }) async {
     final outcome = await _runner.runOnExistingRecord(
       target,
+      imageBytes: imageBytes,
+      fileName: fileName,
+      cloudSyncService: _syncService,
       markPendingInStorage: markPendingInStorage,
       onPendingSaved: _syncRecordInMemory,
     );
@@ -282,6 +371,7 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
           record: record,
           runner: _runner,
           storageService: _storageService,
+          cloudSyncService: _syncService,
           onRecordUpdated: _syncRecordInMemory,
         ),
       ),
@@ -455,7 +545,7 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
   }
 
   Widget _buildPhotoCard() {
-    final picked = _selectedImage;
+    final picked = _selectedPhoto;
 
     return GardenSectionCard(
       title: 'Foto Lokasi',
@@ -473,10 +563,13 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
                 key: const Key('garden_form_photo_preview'),
                 width: double.infinity,
                 height: 200,
-                child: Image.file(
-                  File(picked.path),
+                child: CloudPhotoImage(
+                  localPath: picked.localPath,
+                  memoryBytes: picked.bytes,
+                  width: double.infinity,
+                  height: 200,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
+                  placeholder: Container(
                     color: SpaceColors.infoBackground,
                     alignment: Alignment.center,
                     child: const Icon(
@@ -695,8 +788,6 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
   }
 
   Widget _buildHistoryCard(GardenPlanRecord record) {
-    final hasFile =
-        record.imagePath.isNotEmpty && File(record.imagePath).existsSync();
     final isRetryingThis = _retryingRecordId == record.id;
 
     return Container(
@@ -725,14 +816,16 @@ class _SolaspaceAiGardenPageState extends State<SolaspaceAiGardenPage> {
                     child: SizedBox(
                       width: 64,
                       height: 64,
-                      child: hasFile
-                          ? Image.file(
-                              File(record.imagePath),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  _buildThumbPlaceholder(),
-                            )
-                          : _buildThumbPlaceholder(),
+                      child: CloudPhotoImage(
+                        localPath: record.imagePath,
+                        cloudPhotoPath: record.cloudPhotoPath,
+                        cacheModule: 'solaspace',
+                        cacheRecordId: record.id,
+                        width: 64,
+                        height: 64,
+                        fit: BoxFit.cover,
+                        placeholder: _buildThumbPlaceholder(),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),

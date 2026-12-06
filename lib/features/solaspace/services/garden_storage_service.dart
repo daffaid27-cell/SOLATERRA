@@ -1,15 +1,19 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' show Directory;
 
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
 import 'package:solaterra/features/solaspace/models/garden_plan_record.dart';
+import 'package:solaterra/features/solaspace/services/garden_visualization_storage_service.dart';
 
 /// Layanan penyimpanan lokal terpisah untuk AI Smart Garden Planner (SOLASPACE).
 ///
 /// - Key [SharedPreferences]: `solaspace_ai_garden_records`
-/// - Direktori foto permanen: `solaspace_garden_images`
+/// - Direktori foto permanen (non-Web): `solaspace_garden_images`
 /// - Tidak pernah menyimpan Base64 gambar di [SharedPreferences].
 /// - Sepenuhnya terisolasi dari `solaspace_plan_records` dan `solacare_records`.
 class GardenStorageService {
@@ -22,52 +26,35 @@ class GardenStorageService {
     this.baseDirectoryProvider,
   });
 
-  Future<Directory> _getImagesDirectory() async {
-    final docsDir = baseDirectoryProvider != null
-        ? await baseDirectoryProvider!()
-        : await getApplicationDocumentsDirectory();
-    final sep = Platform.pathSeparator;
-    final basePath = docsDir.path.endsWith(sep)
-        ? docsDir.path.substring(0, docsDir.path.length - 1)
-        : docsDir.path;
-    final imagesDir = Directory('$basePath$sep$imageDirName');
-    if (!await imagesDir.exists()) {
-      await imagesDir.create(recursive: true);
-    }
-    return imagesDir;
-  }
-
-  /// Menyalin foto lokasi dari [sourcePath] ke direktori permanen aplikasi.
+  /// Menyalin foto lokasi dari [sourcePath] ke direktori permanen aplikasi pada platform non-Web.
+  /// Pada Flutter Web mengembalikan string kosong tanpa memakai `dart:io File`.
   Future<String> saveImagePermanently(String sourcePath) async {
-    final sourceFile = File(sourcePath);
-    if (!await sourceFile.exists()) {
-      throw const FileSystemException('File foto lokasi tidak ditemukan.');
-    }
-
-    final imagesDir = await _getImagesDirectory();
-    final extension = _extractExtension(sourcePath);
-    final fileName =
-        'solaspace_garden_${DateTime.now().microsecondsSinceEpoch}$extension';
-    final destinationPath =
-        '${imagesDir.path}${Platform.pathSeparator}$fileName';
-
-    final copiedFile = await sourceFile.copy(destinationPath);
-    if (!await copiedFile.exists()) {
-      throw const FileSystemException(
-        'Gagal memverifikasi foto lokasi di penyimpanan permanen.',
-      );
-    }
-    return copiedFile.path;
+    if (kIsWeb || sourcePath.trim().isEmpty) return '';
+    final baseDir =
+        baseDirectoryProvider != null ? await baseDirectoryProvider!() : null;
+    return copyPhotoToPermanentDir(
+      sourcePath: sourcePath,
+      folderName: imageDirName,
+      prefix: 'solaspace_garden',
+      baseDirectory: baseDir,
+    );
   }
 
-  String _extractExtension(String filePath) {
-    final fileName = filePath.split(RegExp(r'[/\\]')).last;
-    final dotIndex = fileName.lastIndexOf('.');
-    if (dotIndex <= 0 || dotIndex == fileName.length - 1) {
-      return '.jpg';
-    }
-    final ext = fileName.substring(dotIndex).toLowerCase();
-    return ext.length <= 6 ? ext : '.jpg';
+  /// Menyimpan bytes foto (mis. hasil kompresi) ke direktori permanen non-Web.
+  /// Pada Flutter Web mengembalikan string kosong.
+  Future<String> saveImageBytesPermanently(
+    Uint8List bytes, {
+    String fileName = 'photo.jpg',
+  }) async {
+    if (kIsWeb || bytes.isEmpty) return '';
+    final baseDir =
+        baseDirectoryProvider != null ? await baseDirectoryProvider!() : null;
+    return writeBytesToPermanentDir(
+      bytes: bytes,
+      folderName: imageDirName,
+      fileName: 'solaspace_garden_${DateTime.now().microsecondsSinceEpoch}.jpg',
+      baseDirectory: baseDir,
+    );
   }
 
   /// Memuat seluruh riwayat [GardenPlanRecord] dengan parsing defensif per item
@@ -122,12 +109,20 @@ class GardenStorageService {
   }
 
   /// Menyimpan daftar [GardenPlanRecord] ke [SharedPreferences].
-  Future<void> saveRecords(List<GardenPlanRecord> records) async {
+  Future<void> saveRecords(
+    List<GardenPlanRecord> records, {
+    List<({String clientId, List<String> cloudPhotoPaths})> deletedItems =
+        const [],
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final deduplicated = _deduplicateRecords(records);
     final encoded =
         jsonEncode(deduplicated.map((item) => item.toJson()).toList());
     await prefs.setString(storageKey, encoded);
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: storageKey,
+      deletedItems: deletedItems,
+    );
   }
 
   /// Menambahkan satu [GardenPlanRecord] baru di urutan teratas lalu menyimpan.
@@ -162,25 +157,35 @@ class GardenStorageService {
 
     final target = records[targetIndex];
     final updated = [...records]..removeAt(targetIndex);
-    await saveRecords(updated);
+    await saveRecords(
+      updated,
+      deletedItems: [
+        (
+          clientId: target.id,
+          cloudPhotoPaths: [
+            if (target.cloudPhotoPath != null &&
+                target.cloudPhotoPath!.isNotEmpty)
+              target.cloudPhotoPath!,
+          ],
+        ),
+      ],
+    );
 
     await _deleteLocalImageIfOwned(target.imagePath);
+    await GardenVisualizationStorageService(
+      baseDirectoryProvider: baseDirectoryProvider,
+    ).deleteByGardenRecordId(id);
     return updated;
   }
 
   Future<void> _deleteLocalImageIfOwned(String imagePath) async {
-    if (imagePath.isEmpty) return;
-    try {
-      final imagesDir = await _getImagesDirectory();
-      final prefix = '${imagesDir.path}${Platform.pathSeparator}';
-      if (!imagePath.startsWith(prefix)) return;
-
-      final file = File(imagePath);
-      if (await file.exists()) {
-        await file.delete();
-      }
-    } catch (_) {
-      // Abaikan kegagalan hapus file agar penghapusan riwayat tetap konsisten.
-    }
+    if (kIsWeb || imagePath.trim().isEmpty) return;
+    final baseDir =
+        baseDirectoryProvider != null ? await baseDirectoryProvider!() : null;
+    await deleteOwnedPhotoInDir(
+      imagePath: imagePath,
+      folderName: imageDirName,
+      baseDirectory: baseDir,
+    );
   }
 }

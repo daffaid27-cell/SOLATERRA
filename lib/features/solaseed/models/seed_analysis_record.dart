@@ -16,6 +16,7 @@ class SeedAnalysisRecord {
   final String plantType;
   final SeedSampleType sampleType;
   final String imagePath;
+  final String? cloudPhotoPath;
   final DateTime createdAt;
   final String analysisStatus;
   final SeedAnalysisResult? result;
@@ -26,6 +27,7 @@ class SeedAnalysisRecord {
     required this.plantType,
     required this.sampleType,
     required this.imagePath,
+    this.cloudPhotoPath,
     required this.createdAt,
     required this.analysisStatus,
     this.result,
@@ -41,6 +43,8 @@ class SeedAnalysisRecord {
     String? plantType,
     SeedSampleType? sampleType,
     String? imagePath,
+    String? cloudPhotoPath,
+    bool clearCloudPhotoPath = false,
     DateTime? createdAt,
     String? analysisStatus,
     SeedAnalysisResult? result,
@@ -53,6 +57,9 @@ class SeedAnalysisRecord {
       plantType: plantType ?? this.plantType,
       sampleType: sampleType ?? this.sampleType,
       imagePath: imagePath ?? this.imagePath,
+      cloudPhotoPath: clearCloudPhotoPath
+          ? null
+          : (cloudPhotoPath ?? this.cloudPhotoPath),
       createdAt: createdAt ?? this.createdAt,
       analysisStatus: analysisStatus ?? this.analysisStatus,
       result: clearResult ? null : (result ?? this.result),
@@ -67,6 +74,8 @@ class SeedAnalysisRecord {
       'plantType': plantType,
       'sampleType': sampleType.wireName,
       'imagePath': imagePath,
+      if (cloudPhotoPath != null && cloudPhotoPath!.isNotEmpty)
+        'cloudPhotoPath': cloudPhotoPath,
       'createdAt': createdAt.toIso8601String(),
       'analysisStatus': analysisStatus,
       'result': result?.toJson(),
@@ -90,12 +99,18 @@ class SeedAnalysisRecord {
           .toString()
           .trim();
       final rawResult = map['result'];
+      final rawCloudPath = (map['cloudPhotoPath'] ?? map['photo_storage_path'])
+          ?.toString()
+          .trim();
 
       return SeedAnalysisRecord(
         id: id,
         plantType: rawPlant.isEmpty ? 'Cabai Merah Besar' : rawPlant,
         sampleType: SeedSampleType.fromWireName(map['sampleType']),
         imagePath: (map['imagePath'] ?? '').toString(),
+        cloudPhotoPath: (rawCloudPath != null && rawCloudPath.isNotEmpty)
+            ? rawCloudPath
+            : null,
         createdAt: createdAt,
         analysisStatus:
             rawStatus.isEmpty ? SeedAnalysisStatus.failed : rawStatus,

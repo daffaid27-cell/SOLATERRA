@@ -16,6 +16,7 @@ import 'package:solaterra/features/auth/services/auth_service.dart';
 import 'package:solaterra/features/auth/services/supabase_config.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_database_gateway.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/welcome/pages/solaterra_welcome_page.dart';
 import 'package:solaterra/main.dart';
 
 /// Backend cloud in-memory yang menegakkan isolasi `user_id` (simulasi RLS PostgreSQL)
@@ -81,9 +82,13 @@ class _InMemoryRlsCloudDatabase implements CloudDatabaseGateway {
     required String userId,
     required String table,
     required String clientId,
+    String? planKind,
   }) async {
     _tables[table]?.removeWhere(
-      (r) => r['user_id'] == userId && r['client_id'] == clientId,
+      (r) =>
+          r['user_id'] == userId &&
+          r['client_id'] == clientId &&
+          (planKind == null || planKind.isEmpty || r['plan_kind'] == planKind),
     );
   }
 
@@ -106,6 +111,9 @@ class _InMemoryAuthGateway implements AuthGateway {
 
   @override
   AuthAccount? get currentAccount => _current;
+
+  @override
+  Future<AuthAccount?> resolveCurrentAccount() async => _current;
 
   @override
   Stream<AuthAccount?> get authStateChanges => _controller.stream;
@@ -186,13 +194,21 @@ void main() {
   });
 
   group('0. SolaterraApp tanpa konfigurasi Supabase tetap menampilkan AuthPage (tidak bypass ke Beranda)', () {
-    testWidgets('SolaterraApp selalu membuka AuthGate -> AuthPage saat belum login / Supabase belum dikonfigurasi', (
+    testWidgets('SolaterraApp selalu membuka Splash -> Welcome -> AuthPage saat belum login / Supabase belum dikonfigurasi', (
       tester,
     ) async {
       await tester.pumpWidget(const SolaterraApp());
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 2800));
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(AuthGate), findsOneWidget);
+      expect(find.byType(SolaterraWelcomePage), findsOneWidget);
+      expect(find.byType(MainNavigation), findsNothing);
+
+      await tester.ensureVisible(find.byKey(const Key('welcome_login_button')));
+      await tester.tap(find.byKey(const Key('welcome_login_button')));
+      await tester.pumpAndSettle();
+
       expect(find.byType(AuthPage), findsOneWidget);
       expect(find.byKey(const Key('auth_unconfigured_banner')), findsOneWidget);
       expect(find.byType(MainNavigation), findsNothing);

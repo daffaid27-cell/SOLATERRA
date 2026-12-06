@@ -4,18 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/auth/services/auth_service.dart';
 
-enum _AuthScreenMode { login, register, forgotPassword }
+enum AuthScreenMode { login, register, forgotPassword }
 
 /// Halaman autentikasi resmi SOLATERRA (Login, Daftar Akun, Lupa Password)
 /// menggunakan identitas warna hijau hutan & krem botanikal, responsif Android & Web.
 class AuthPage extends StatefulWidget {
   final AuthGateway authGateway;
   final Future<void> Function(AuthAccount account)? onAuthenticated;
+  final AuthScreenMode initialMode;
+  final VoidCallback? onBackToWelcome;
 
   const AuthPage({
     super.key,
     required this.authGateway,
     this.onAuthenticated,
+    this.initialMode = AuthScreenMode.login,
+    this.onBackToWelcome,
   });
 
   @override
@@ -33,12 +37,26 @@ class _AuthPageState extends State<AuthPage> {
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
 
-  _AuthScreenMode _mode = _AuthScreenMode.login;
+  late AuthScreenMode _mode;
   bool _isSubmitting = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   String? _errorMessage;
   String? _successMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initialMode;
+  }
+
+  @override
+  void didUpdateWidget(covariant AuthPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialMode != oldWidget.initialMode) {
+      _mode = widget.initialMode;
+    }
+  }
 
   @override
   void dispose() {
@@ -50,7 +68,7 @@ class _AuthPageState extends State<AuthPage> {
     super.dispose();
   }
 
-  void _switchMode(_AuthScreenMode nextMode) {
+  void _switchMode(AuthScreenMode nextMode) {
     if (_isSubmitting) return;
     setState(() {
       _mode = nextMode;
@@ -72,17 +90,18 @@ class _AuthPageState extends State<AuthPage> {
 
     try {
       switch (_mode) {
-        case _AuthScreenMode.login:
+        case AuthScreenMode.login:
           final account = await widget.authGateway.signIn(
             email: _emailCtrl.text.trim(),
             password: _passwordCtrl.text,
           );
+          if (!mounted) return;
           if (widget.onAuthenticated != null) {
             await widget.onAuthenticated!(account);
           }
           break;
 
-        case _AuthScreenMode.register:
+        case AuthScreenMode.register:
           final outcome = await widget.authGateway.signUp(
             fullName: _fullNameCtrl.text.trim(),
             username: _usernameCtrl.text.trim(),
@@ -97,14 +116,14 @@ class _AuthPageState extends State<AuthPage> {
           } else {
             setState(() {
               _successMessage = outcome.message;
-              _mode = _AuthScreenMode.login;
+              _mode = AuthScreenMode.login;
               _passwordCtrl.clear();
               _confirmPasswordCtrl.clear();
             });
           }
           break;
 
-        case _AuthScreenMode.forgotPassword:
+        case AuthScreenMode.forgotPassword:
           await widget.authGateway.sendPasswordReset(_emailCtrl.text.trim());
           if (!mounted) return;
           setState(() {
@@ -142,6 +161,28 @@ class _AuthPageState extends State<AuthPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.onBackToWelcome != null) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const Key('auth_back_to_welcome_button'),
+                        onPressed: _isSubmitting ? null : widget.onBackToWelcome,
+                        style: TextButton.styleFrom(
+                          foregroundColor: _forestGreen,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                        ),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                        label: const Text(
+                          'Kembali',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   _buildBrandHeader(),
                   const SizedBox(height: 20),
 
@@ -237,7 +278,7 @@ class _AuthPageState extends State<AuthPage> {
                             const SizedBox(height: 12),
                           ],
 
-                          if (_mode == _AuthScreenMode.register) ...[
+                          if (_mode == AuthScreenMode.register) ...[
                             TextFormField(
                               key: const Key('auth_fullname_field'),
                               controller: _fullNameCtrl,
@@ -278,7 +319,7 @@ class _AuthPageState extends State<AuthPage> {
                             validator: AuthValidators.validateEmail,
                           ),
 
-                          if (_mode != _AuthScreenMode.forgotPassword) ...[
+                          if (_mode != AuthScreenMode.forgotPassword) ...[
                             const SizedBox(height: 12),
                             TextFormField(
                               key: const Key('auth_password_field'),
@@ -305,7 +346,7 @@ class _AuthPageState extends State<AuthPage> {
                             ),
                           ],
 
-                          if (_mode == _AuthScreenMode.register) ...[
+                          if (_mode == AuthScreenMode.register) ...[
                             const SizedBox(height: 12),
                             TextFormField(
                               key: const Key('auth_confirm_password_field'),
@@ -336,7 +377,7 @@ class _AuthPageState extends State<AuthPage> {
                             ),
                           ],
 
-                          if (_mode == _AuthScreenMode.login) ...[
+                          if (_mode == AuthScreenMode.login) ...[
                             Align(
                               alignment: Alignment.centerRight,
                               child: TextButton(
@@ -344,7 +385,7 @@ class _AuthPageState extends State<AuthPage> {
                                 onPressed: _isSubmitting
                                     ? null
                                     : () => _switchMode(
-                                        _AuthScreenMode.forgotPassword,
+                                        AuthScreenMode.forgotPassword,
                                       ),
                                 child: const Text(
                                   'Lupa Password?',
@@ -388,12 +429,12 @@ class _AuthPageState extends State<AuthPage> {
                                   ),
                           ),
 
-                          if (_mode == _AuthScreenMode.forgotPassword) ...[
+                          if (_mode == AuthScreenMode.forgotPassword) ...[
                             const SizedBox(height: 8),
                             TextButton(
                               onPressed: _isSubmitting
                                   ? null
-                                  : () => _switchMode(_AuthScreenMode.login),
+                                  : () => _switchMode(AuthScreenMode.login),
                               child: const Text(
                                 'Kembali ke Halaman Masuk',
                                 style: TextStyle(
@@ -472,16 +513,16 @@ class _AuthPageState extends State<AuthPage> {
             child: _modeTab(
               key: const Key('auth_tab_login'),
               label: 'Masuk',
-              selected: _mode == _AuthScreenMode.login,
-              onTap: () => _switchMode(_AuthScreenMode.login),
+              selected: _mode == AuthScreenMode.login,
+              onTap: () => _switchMode(AuthScreenMode.login),
             ),
           ),
           Expanded(
             child: _modeTab(
               key: const Key('auth_tab_register'),
               label: 'Daftar Akun',
-              selected: _mode == _AuthScreenMode.register,
-              onTap: () => _switchMode(_AuthScreenMode.register),
+              selected: _mode == AuthScreenMode.register,
+              onTap: () => _switchMode(AuthScreenMode.register),
             ),
           ),
         ],
@@ -585,33 +626,33 @@ class _AuthPageState extends State<AuthPage> {
 
   String get _modeTitle {
     switch (_mode) {
-      case _AuthScreenMode.login:
+      case AuthScreenMode.login:
         return 'Masuk ke Akun Anda';
-      case _AuthScreenMode.register:
+      case AuthScreenMode.register:
         return 'Buat Akun SOLATERRA';
-      case _AuthScreenMode.forgotPassword:
+      case AuthScreenMode.forgotPassword:
         return 'Reset Password';
     }
   }
 
   String get _modeSubtitle {
     switch (_mode) {
-      case _AuthScreenMode.login:
+      case AuthScreenMode.login:
         return 'Masuk dengan email dan password untuk menyinkronkan data budidaya Anda.';
-      case _AuthScreenMode.register:
+      case AuthScreenMode.register:
         return 'Simpan data tanaman, analisis AI, dan riwayat budidaya lintas perangkat.';
-      case _AuthScreenMode.forgotPassword:
+      case AuthScreenMode.forgotPassword:
         return 'Masukkan email akun Anda untuk menerima tautan pengaturan ulang password.';
     }
   }
 
   String get _submitButtonLabel {
     switch (_mode) {
-      case _AuthScreenMode.login:
+      case AuthScreenMode.login:
         return 'Masuk';
-      case _AuthScreenMode.register:
+      case AuthScreenMode.register:
         return 'Daftar Akun';
-      case _AuthScreenMode.forgotPassword:
+      case AuthScreenMode.forgotPassword:
         return 'Kirim Tautan Reset';
     }
   }

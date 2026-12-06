@@ -1,6 +1,8 @@
-import 'dart:io';
+import 'dart:typed_data';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 
 /// Palet warna standar SOLATERRA yang digunakan bersama pada halaman SOLACARE.
 class CareColors {
@@ -153,6 +155,10 @@ class _StatusStyle {
 /// Widget gambar lokal dengan fallback ikon jika file tidak tersedia atau rusak.
 class CareLocalImage extends StatelessWidget {
   final String path;
+  final Uint8List? memoryBytes;
+  final String? cloudPhotoPath;
+  final String? cacheModule;
+  final String? cacheRecordId;
   final double height;
   final double? width;
   final BoxFit fit;
@@ -161,6 +167,10 @@ class CareLocalImage extends StatelessWidget {
   const CareLocalImage({
     super.key,
     required this.path,
+    this.memoryBytes,
+    this.cloudPhotoPath,
+    this.cacheModule,
+    this.cacheRecordId,
     required this.height,
     this.width = double.infinity,
     this.fit = BoxFit.cover,
@@ -169,17 +179,16 @@ class CareLocalImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final file = File(path);
-    if (!file.existsSync()) {
-      return _buildFallback();
-    }
-
-    return Image.file(
-      file,
+    return CloudPhotoImage(
+      localPath: path,
+      memoryBytes: memoryBytes,
+      cloudPhotoPath: cloudPhotoPath,
+      cacheModule: cacheModule,
+      cacheRecordId: cacheRecordId,
       height: height,
       width: width,
       fit: fit,
-      errorBuilder: (_, _, _) => _buildFallback(),
+      placeholder: _buildFallback(),
     );
   }
 

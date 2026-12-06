@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaly/models/solaly_message.dart';
 
 /// Layanan penyimpanan lokal riwayat percakapan SOLALY menggunakan key
@@ -49,13 +50,19 @@ class SolalyStorageService {
       storageKey,
       jsonEncode(bounded.map((m) => m.toJson()).toList()),
     );
+    await CloudSyncService.instance.notifyLocalChange(localKey: storageKey);
     return bounded;
   }
 
   /// Menghapus seluruh riwayat percakapan SOLALY saja tanpa mengubah data modul lain.
   Future<void> clearMessages() async {
+    final existing = await loadMessages();
     final prefs = await _prefsProvider();
-    await prefs.remove(storageKey);
+    await prefs.setString(storageKey, '[]');
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: storageKey,
+      deletedClientIds: existing.map((m) => m.id),
+    );
   }
 
   static List<SolalyMessage> _trimToLimit(List<SolalyMessage> messages) {

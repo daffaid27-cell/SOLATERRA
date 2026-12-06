@@ -61,6 +61,7 @@ class SoilAnalysisRecord {
   /// Tidak pernah menyimpan base64 foto; [imagePath] hanya menyimpan path lokal bila ada.
   final bool isPhotoAnalysis;
   final String imagePath;
+  final String? cloudPhotoPath;
   final String analysisStatus;
   final SoilPhotoAnalysisResult? photoResult;
   final String? errorMessage;
@@ -81,6 +82,7 @@ class SoilAnalysisRecord {
     this.nonSensorNotice = defaultNonSensorNotice,
     this.isPhotoAnalysis = false,
     this.imagePath = '',
+    this.cloudPhotoPath,
     this.analysisStatus = 'Selesai',
     this.photoResult,
     this.errorMessage,
@@ -90,6 +92,7 @@ class SoilAnalysisRecord {
     required String id,
     required DateTime analyzedAt,
     required String imagePath,
+    String? cloudPhotoPath,
     required SoilPhotoAnalysisResult result,
   }) {
     final status = result.isPhotoSufficient ? 'Selesai' : 'Foto Kurang Jelas';
@@ -110,6 +113,7 @@ class SoilAnalysisRecord {
       nonSensorNotice: result.unmeasurableParametersNotice,
       isPhotoAnalysis: true,
       imagePath: imagePath,
+      cloudPhotoPath: cloudPhotoPath,
       analysisStatus: status,
       photoResult: result,
     );
@@ -140,6 +144,8 @@ class SoilAnalysisRecord {
     bool? hasIncompleteData,
     DateTime? analyzedAt,
     String? nonSensorNotice,
+    String? cloudPhotoPath,
+    bool clearCloudPhotoPath = false,
   }) {
     return SoilAnalysisRecord(
       id: id ?? this.id,
@@ -159,6 +165,14 @@ class SoilAnalysisRecord {
       hasIncompleteData: hasIncompleteData ?? this.hasIncompleteData,
       analyzedAt: analyzedAt ?? this.analyzedAt,
       nonSensorNotice: nonSensorNotice ?? this.nonSensorNotice,
+      isPhotoAnalysis: isPhotoAnalysis,
+      imagePath: imagePath,
+      cloudPhotoPath: clearCloudPhotoPath
+          ? null
+          : (cloudPhotoPath ?? this.cloudPhotoPath),
+      analysisStatus: analysisStatus,
+      photoResult: photoResult,
+      errorMessage: errorMessage,
     );
   }
 
@@ -181,6 +195,8 @@ class SoilAnalysisRecord {
       'nonSensorNotice': nonSensorNotice,
       'isPhotoAnalysis': isPhotoAnalysis,
       if (imagePath.isNotEmpty) 'imagePath': imagePath,
+      if (cloudPhotoPath != null && cloudPhotoPath!.isNotEmpty)
+        'cloudPhotoPath': cloudPhotoPath,
       'analysisStatus': analysisStatus,
       if (photoResult != null) 'photoResult': photoResult!.toJson(),
       if (errorMessage != null && errorMessage!.trim().isNotEmpty)
@@ -239,6 +255,9 @@ class SoilAnalysisRecord {
     final rawNotice = (raw['nonSensorNotice'] as String?)?.trim();
     final isPhotoAnalysis = raw['isPhotoAnalysis'] == true;
     final rawImagePath = (raw['imagePath'] as String?)?.trim() ?? '';
+    final rawCloudPath = (raw['cloudPhotoPath'] ?? raw['photo_storage_path'])
+        ?.toString()
+        .trim();
     final rawStatus = (raw['analysisStatus'] as String?)?.trim();
     final rawPhotoResult = raw['photoResult'];
     final parsedPhotoResult = rawPhotoResult is Map
@@ -268,6 +287,9 @@ class SoilAnalysisRecord {
           : defaultNonSensorNotice,
       isPhotoAnalysis: isPhotoAnalysis || parsedPhotoResult != null,
       imagePath: rawImagePath,
+      cloudPhotoPath: (rawCloudPath != null && rawCloudPath.isNotEmpty)
+          ? rawCloudPath
+          : null,
       analysisStatus: (rawStatus != null && rawStatus.isNotEmpty)
           ? rawStatus
           : 'Selesai',

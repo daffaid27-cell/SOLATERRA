@@ -72,8 +72,8 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
     }
   }
 
-  Future<void> _persistPlants() async {
-    await widget.storageService.savePlants(_plants);
+  Future<void> _persistPlants({Iterable<String> deletedIds = const []}) async {
+    await widget.storageService.savePlants(_plants, deletedIds: deletedIds);
   }
 
   Future<void> _persistHarvests() async {
@@ -284,6 +284,10 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
                     if (parsedHeight < 0) return;
 
                     final record = SolagrowPlantRecord(
+                      id: (editingPlant != null &&
+                              editingPlant.id.trim().isNotEmpty)
+                          ? editingPlant.id
+                          : SolagrowPlantRecord.generateId(),
                       name: selectedCrop.displayName,
                       cropId: selectedCrop,
                       plantingDate: selectedDate,
@@ -313,10 +317,13 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
     if (saved == null) return;
 
     setState(() {
-      if (editingIndex != null &&
-          editingIndex >= 0 &&
-          editingIndex < _plants.length) {
-        _plants[editingIndex] = saved;
+      var targetIdx = editingIndex ?? -1;
+      if (editingPlant != null && editingPlant.id.trim().isNotEmpty) {
+        final byId = _plants.indexWhere((p) => p.id == editingPlant.id);
+        if (byId >= 0) targetIdx = byId;
+      }
+      if (targetIdx >= 0 && targetIdx < _plants.length) {
+        _plants[targetIdx] = saved;
       } else {
         _plants.insert(0, saved);
       }
@@ -509,6 +516,7 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
                 Navigator.pop(
                   ctx,
                   SolagrowHarvestRecord(
+                    id: SolagrowHarvestRecord.generateId(),
                     plantName: plant.name,
                     cropId: plant.cropId,
                     harvestDate: harvestDate,
@@ -565,8 +573,11 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
       ),
     );
     if (confirmed != true) return false;
-    setState(() => _plants.remove(plant));
-    await _persistPlants();
+    setState(() {
+      _plants.removeWhere((p) =>
+          (plant.id.isNotEmpty && p.id == plant.id) || identical(p, plant));
+    });
+    await _persistPlants(deletedIds: [plant.effectiveId]);
     return true;
   }
 

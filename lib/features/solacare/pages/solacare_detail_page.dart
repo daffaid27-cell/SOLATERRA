@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'package:solaterra/features/solacare/models/care_analysis_result.dart';
@@ -157,6 +158,9 @@ class _SolacareDetailPageState extends State<SolacareDetailPage> {
               color: CareColors.botanicalCream,
               child: CareLocalImage(
                 path: _record.imagePath,
+                cloudPhotoPath: _record.cloudPhotoPath,
+                cacheModule: 'solacare',
+                cacheRecordId: _record.id,
                 height: 250,
                 fit: BoxFit.contain,
                 fallbackIconSize: 44,

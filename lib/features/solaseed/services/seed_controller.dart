@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_record.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_result.dart';
@@ -216,16 +217,55 @@ class SeedController extends ChangeNotifier {
           ? SeedAnalysisStatus.completed
           : SeedAnalysisStatus.photoInsufficient;
 
+      var uploadedCloudPath = pendingRecord.cloudPhotoPath;
+      if (bytes != null &&
+          bytes.isNotEmpty &&
+          (uploadedCloudPath == null || uploadedCloudPath.isEmpty) &&
+          CloudSyncService.instance.isCloudReady) {
+        try {
+          uploadedCloudPath =
+              await CloudSyncService.instance.uploadModulePhotoBytes(
+            moduleName: 'solaseed',
+            recordId: pendingRecord.id,
+            bytes: bytes,
+            fileName: fileName ?? 'seed.jpg',
+            existingCloudPath: pendingRecord.cloudPhotoPath,
+          );
+        } catch (_) {
+          // Tetap simpan hasil analisis & foto lokal jika upload cloud gagal.
+        }
+        if (_isDisposed || opToken != _token) return null;
+      }
+
       final completedRecord = SeedAnalysisRecord(
         id: pendingRecord.id,
         plantType: result.identifiedPlant,
         sampleType: result.sampleType,
         imagePath: pendingRecord.imagePath,
+        cloudPhotoPath: uploadedCloudPath,
         createdAt: pendingRecord.createdAt,
         analysisStatus: nextStatus,
         result: result,
       );
-      _records = await _storage.upsertRecord(completedRecord);
+      try {
+        _records = await _storage.upsertRecord(completedRecord);
+      } catch (_) {
+        if (uploadedCloudPath != pendingRecord.cloudPhotoPath) {
+          await CloudSyncService.instance.rollbackFailedPhotoSave(
+            uploadedCloudPath: uploadedCloudPath,
+            preservedOldCloudPath: pendingRecord.cloudPhotoPath,
+          );
+        }
+        rethrow;
+      }
+      if (uploadedCloudPath != null &&
+          pendingRecord.cloudPhotoPath != null &&
+          uploadedCloudPath != pendingRecord.cloudPhotoPath) {
+        await CloudSyncService.instance.commitPhotoReplacement(
+          oldCloudPath: pendingRecord.cloudPhotoPath,
+          newCloudPath: uploadedCloudPath,
+        );
+      }
       if (_isDisposed || opToken != _token) return null;
       _activeRecord = completedRecord;
       return completedRecord;

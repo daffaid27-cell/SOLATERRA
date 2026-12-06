@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
 import 'package:solaterra/features/solaspace/models/garden_analysis_result.dart';
 import 'package:solaterra/features/solaspace/models/garden_planner_request.dart';
 import 'package:solaterra/features/solaspace/services/garden_ai_config.dart';
@@ -43,11 +45,46 @@ class GardenAiService {
     }
   }
 
-  /// Membaca foto permanen di [imagePath], memvalidasi input & ukuran foto,
-  /// lalu mengirim payload ke endpoint `/garden-analyze`.
+  /// Membaca foto permanen di [imagePath] (platform non-Web), memvalidasi input
+  /// & ukuran foto, lalu mengirim melalui [analyzeGardenLocationBytes].
   Future<GardenAnalysisResult> analyzeGardenLocation({
     required String imagePath,
     required GardenPlannerInput input,
+  }) async {
+    _validateEndpoint();
+    final inputErrors = input.validate();
+    if (inputErrors.isNotEmpty) {
+      throw GardenAiException(inputErrors.first);
+    }
+
+    if (imagePath.trim().isEmpty) {
+      throw const GardenAiException('Path file foto lokasi tidak valid.');
+    }
+    if (!localPhotoFileExistsSync(imagePath)) {
+      throw const GardenAiException(
+        'File foto lokasi tidak ditemukan di penyimpanan permanen.',
+      );
+    }
+
+    final bytes = await readLocalPhotoBytesIfExists(imagePath);
+    if (bytes == null) {
+      throw const GardenAiException(
+        'Gagal membaca file foto lokasi dari penyimpanan perangkat.',
+      );
+    }
+
+    return analyzeGardenLocationBytes(
+      bytes: bytes,
+      input: input,
+      fileName: imagePath,
+    );
+  }
+
+  /// Menganalisis foto lokasi kebun langsung dari [bytes] (kompatibel Android, iOS, & Web).
+  Future<GardenAnalysisResult> analyzeGardenLocationBytes({
+    required Uint8List bytes,
+    required GardenPlannerInput input,
+    String fileName = 'garden.jpg',
   }) async {
     final uri = _validateEndpoint();
     final inputErrors = input.validate();
@@ -55,11 +92,17 @@ class GardenAiService {
       throw GardenAiException(inputErrors.first);
     }
 
-    final imageFile = await _validateImageFile(imagePath);
-    final bytes = await _readImageBytes(imageFile);
+    if (bytes.isEmpty) {
+      throw const GardenAiException('File foto lokasi kosong atau rusak.');
+    }
+    if (bytes.length > GardenAiConfig.maxImageBytes) {
+      throw const GardenAiException(
+        'Ukuran foto melebihi batas maksimal 4 MB. Gunakan foto yang lebih kecil.',
+      );
+    }
 
     final payload = jsonEncode({
-      'mimeType': _resolveMimeType(imagePath),
+      'mimeType': _resolveMimeType(fileName),
       'imageBase64': base64Encode(bytes),
       ...input.toApiPayload(),
     });
@@ -85,40 +128,6 @@ class GardenAiService {
       );
     }
     return uri;
-  }
-
-  Future<File> _validateImageFile(String imagePath) async {
-    if (imagePath.trim().isEmpty) {
-      throw const GardenAiException('Path file foto lokasi tidak valid.');
-    }
-
-    final file = File(imagePath);
-    if (!await file.exists()) {
-      throw const GardenAiException(
-        'File foto lokasi tidak ditemukan di penyimpanan permanen.',
-      );
-    }
-
-    final fileSize = await file.length();
-    if (fileSize <= 0) {
-      throw const GardenAiException('File foto lokasi kosong atau rusak.');
-    }
-    if (fileSize > GardenAiConfig.maxImageBytes) {
-      throw const GardenAiException(
-        'Ukuran foto melebihi batas maksimal 4 MB. Gunakan foto yang lebih kecil.',
-      );
-    }
-    return file;
-  }
-
-  Future<List<int>> _readImageBytes(File file) async {
-    try {
-      return await file.readAsBytes();
-    } on FileSystemException {
-      throw const GardenAiException(
-        'Gagal membaca file foto lokasi dari penyimpanan perangkat.',
-      );
-    }
   }
 
   String _resolveMimeType(String imagePath) {
@@ -203,14 +212,17 @@ class GardenAiService {
       throw const GardenAiException(
         'Permintaan analisis AI dibatalkan sebelum selesai.',
       );
-    } on SocketException {
-      throw const GardenAiException(
-        'Tidak dapat terhubung ke server AI. Periksa koneksi internet atau alamat Worker.',
-      );
     } on http.ClientException {
       throw const GardenAiException(
         'Gagal menghubungi layanan AI. Periksa koneksi jaringan Anda.',
       );
+    } catch (e) {
+      if (e.toString().contains('SocketException')) {
+        throw const GardenAiException(
+          'Tidak dapat terhubung ke server AI. Periksa koneksi internet atau alamat Worker.',
+        );
+      }
+      rethrow;
     } finally {
       timeoutTimer.cancel();
     }

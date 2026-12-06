@@ -7,6 +7,15 @@ import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/solaspace/models/space_crop_spec.dart';
 
+String _stableLegacyHash(String input) {
+  var hash = 0x811c9dc5;
+  for (final code in input.codeUnits) {
+    hash ^= code;
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  return hash.toRadixString(16).padLeft(8, '0');
+}
+
 /// Entri catatan pertumbuhan tinggi tanaman pada SOLAGROW.
 ///
 /// Format JSON mempertahankan 100% kompatibilitas dengan `GrowthEntry` lama.
@@ -46,10 +55,12 @@ class SolagrowGrowthEntry {
 
 /// Model tanaman yang dipantau pada SOLAGROW (`solagrow_records`).
 ///
-/// Mempertahankan seluruh field lama (`name`, `plantingDate`, `height`, `note`,
-/// `history`) dan menambahkan penghubung opsional (`cropId`, `planId`,
-/// `planTitle`, `wateringIntervalDays`, `lastWateredAt`) tanpa merusak data lama.
+/// Memiliki [id] persisten yang stabil meskipun nama tanaman, komoditas, atau
+/// tanggal tanam diubah, serta tetap kompatibel dengan data lama tanpa `id`.
 class SolagrowPlantRecord {
+  static int _idSeq = 0;
+
+  final String id;
   final String name;
   final SpaceCropId cropId;
   final DateTime plantingDate;
@@ -62,6 +73,7 @@ class SolagrowPlantRecord {
   final DateTime? lastWateredAt;
 
   const SolagrowPlantRecord({
+    this.id = '',
     required this.name,
     required this.cropId,
     required this.plantingDate,
@@ -73,6 +85,32 @@ class SolagrowPlantRecord {
     this.wateringIntervalDays = 1,
     this.lastWateredAt,
   });
+
+  static String generateId() {
+    _idSeq++;
+    return 'grow_${DateTime.now().microsecondsSinceEpoch}_$_idSeq';
+  }
+
+  /// Menghasilkan ID migrasi deterministik untuk data lama yang belum memiliki `id`.
+  static String legacyMigrationId({
+    required String name,
+    required SpaceCropId cropId,
+    required DateTime plantingDate,
+    int duplicateIndex = 1,
+  }) {
+    final seed =
+        '${cropId.name}|${plantingDate.toIso8601String()}|${name.trim().toLowerCase()}';
+    final base = 'legacy_grow_${_stableLegacyHash(seed)}';
+    return duplicateIndex <= 1 ? base : '${base}_$duplicateIndex';
+  }
+
+  String get effectiveId => id.trim().isNotEmpty
+      ? id.trim()
+      : legacyMigrationId(
+          name: name,
+          cropId: cropId,
+          plantingDate: plantingDate,
+        );
 
   int get ageDays {
     final diff = DateTime.now().difference(plantingDate).inDays;
@@ -88,6 +126,7 @@ class SolagrowPlantRecord {
   }
 
   SolagrowPlantRecord copyWith({
+    String? id,
     String? name,
     SpaceCropId? cropId,
     DateTime? plantingDate,
@@ -101,6 +140,7 @@ class SolagrowPlantRecord {
     DateTime? lastWateredAt,
   }) {
     return SolagrowPlantRecord(
+      id: id ?? this.id,
       name: name ?? this.name,
       cropId: cropId ?? this.cropId,
       plantingDate: plantingDate ?? this.plantingDate,
@@ -116,6 +156,7 @@ class SolagrowPlantRecord {
 
   Map<String, dynamic> toJson() {
     return {
+      if (id.trim().isNotEmpty) 'id': id.trim(),
       'name': name,
       'cropId': cropId.name,
       'plantingDate': plantingDate.toIso8601String(),
@@ -154,6 +195,7 @@ class SolagrowPlantRecord {
     final rawInterval = (json['wateringIntervalDays'] as num?)?.toInt() ?? 1;
 
     return SolagrowPlantRecord(
+      id: (json['id'] ?? '').toString().trim(),
       name: rawName,
       cropId: resolvedCropId,
       plantingDate:
@@ -172,8 +214,12 @@ class SolagrowPlantRecord {
   }
 }
 
-/// Catatan panen yang kompatibel penuh dengan key `solaharvest_records`.
+/// Catatan panen yang kompatibel penuh dengan key `solaharvest_records`
+/// serta memiliki [id] persisten yang stabil.
 class SolagrowHarvestRecord {
+  static int _idSeq = 0;
+
+  final String id;
   final String plantName;
   final SpaceCropId cropId;
   final DateTime harvestDate;
@@ -182,6 +228,7 @@ class SolagrowHarvestRecord {
   final String? planId;
 
   const SolagrowHarvestRecord({
+    this.id = '',
     required this.plantName,
     required this.cropId,
     required this.harvestDate,
@@ -190,8 +237,54 @@ class SolagrowHarvestRecord {
     this.planId,
   });
 
+  static String generateId() {
+    _idSeq++;
+    return 'harvest_${DateTime.now().microsecondsSinceEpoch}_$_idSeq';
+  }
+
+  static String legacyMigrationId({
+    required String plantName,
+    required DateTime harvestDate,
+    required double weight,
+    int duplicateIndex = 1,
+  }) {
+    final seed =
+        '${plantName.trim().toLowerCase()}|${harvestDate.toIso8601String()}|${weight.toStringAsFixed(3)}';
+    final base = 'legacy_harvest_${_stableLegacyHash(seed)}';
+    return duplicateIndex <= 1 ? base : '${base}_$duplicateIndex';
+  }
+
+  String get effectiveId => id.trim().isNotEmpty
+      ? id.trim()
+      : legacyMigrationId(
+          plantName: plantName,
+          harvestDate: harvestDate,
+          weight: weight,
+        );
+
+  SolagrowHarvestRecord copyWith({
+    String? id,
+    String? plantName,
+    SpaceCropId? cropId,
+    DateTime? harvestDate,
+    double? weight,
+    String? note,
+    String? planId,
+  }) {
+    return SolagrowHarvestRecord(
+      id: id ?? this.id,
+      plantName: plantName ?? this.plantName,
+      cropId: cropId ?? this.cropId,
+      harvestDate: harvestDate ?? this.harvestDate,
+      weight: weight ?? this.weight,
+      note: note ?? this.note,
+      planId: planId ?? this.planId,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
+      if (id.trim().isNotEmpty) 'id': id.trim(),
       'plantName': plantName,
       'cropId': cropId.name,
       'harvestDate': harvestDate.toIso8601String(),
@@ -204,6 +297,7 @@ class SolagrowHarvestRecord {
   factory SolagrowHarvestRecord.fromJson(Map<String, dynamic> json) {
     final rawName = json['plantName']?.toString().trim() ?? 'Cabai Merah Besar';
     return SolagrowHarvestRecord(
+      id: (json['id'] ?? '').toString().trim(),
       plantName: rawName,
       cropId: SolaterraCropCatalog.resolveCropId(
         json['cropId']?.toString() ?? rawName,
@@ -219,12 +313,82 @@ class SolagrowHarvestRecord {
 }
 
 /// Helper baca/tulis pada key penyimpanan asli `solagrow_records` dan
-/// `solaharvest_records` tanpa menduplikasi storage.
+/// `solaharvest_records` dengan migrasi ID deterministik dan sinkronisasi aman.
 class SolagrowStorageService {
   static const String growKey = 'solagrow_records';
   static const String harvestKey = 'solaharvest_records';
 
   const SolagrowStorageService();
+
+  /// Menetapkan ID migrasi deterministik jika record lama belum memiliki `id`
+  /// agar data tetap kompatibel tanpa menduplikasi data saat edit/sync.
+  List<SolagrowPlantRecord> ensurePlantIds(
+    List<SolagrowPlantRecord> input, {
+    bool assignNewIds = false,
+  }) {
+    final seen = <String>{};
+    final legacyCounts = <String, int>{};
+    return input.map((record) {
+      var id = record.id.trim();
+      if (id.isEmpty) {
+        if (assignNewIds) {
+          id = SolagrowPlantRecord.generateId();
+        } else {
+          final base = SolagrowPlantRecord.legacyMigrationId(
+            name: record.name,
+            cropId: record.cropId,
+            plantingDate: record.plantingDate,
+          );
+          final count = (legacyCounts[base] ?? 0) + 1;
+          legacyCounts[base] = count;
+          id = SolagrowPlantRecord.legacyMigrationId(
+            name: record.name,
+            cropId: record.cropId,
+            plantingDate: record.plantingDate,
+            duplicateIndex: count,
+          );
+        }
+      }
+      while (!seen.add(id)) {
+        id = SolagrowPlantRecord.generateId();
+      }
+      return id == record.id ? record : record.copyWith(id: id);
+    }).toList();
+  }
+
+  List<SolagrowHarvestRecord> ensureHarvestIds(
+    List<SolagrowHarvestRecord> input, {
+    bool assignNewIds = false,
+  }) {
+    final seen = <String>{};
+    final legacyCounts = <String, int>{};
+    return input.map((record) {
+      var id = record.id.trim();
+      if (id.isEmpty) {
+        if (assignNewIds) {
+          id = SolagrowHarvestRecord.generateId();
+        } else {
+          final base = SolagrowHarvestRecord.legacyMigrationId(
+            plantName: record.plantName,
+            harvestDate: record.harvestDate,
+            weight: record.weight,
+          );
+          final count = (legacyCounts[base] ?? 0) + 1;
+          legacyCounts[base] = count;
+          id = SolagrowHarvestRecord.legacyMigrationId(
+            plantName: record.plantName,
+            harvestDate: record.harvestDate,
+            weight: record.weight,
+            duplicateIndex: count,
+          );
+        }
+      }
+      while (!seen.add(id)) {
+        id = SolagrowHarvestRecord.generateId();
+      }
+      return id == record.id ? record : record.copyWith(id: id);
+    }).toList();
+  }
 
   Future<List<SolagrowPlantRecord>> loadPlants() async {
     final prefs = await SharedPreferences.getInstance();
@@ -234,32 +398,44 @@ class SolagrowStorageService {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return [];
       final out = <SolagrowPlantRecord>[];
+      var needsIdMigration = false;
       for (final item in decoded) {
-        if (item is Map<String, dynamic>) {
-          out.add(SolagrowPlantRecord.fromJson(item));
-        } else if (item is Map) {
-          out.add(
-            SolagrowPlantRecord.fromJson(
-              item.map((k, v) => MapEntry(k.toString(), v)),
-            ),
-          );
+        if (item is Map) {
+          final map = item is Map<String, dynamic>
+              ? item
+              : item.map((k, v) => MapEntry(k.toString(), v));
+          final parsed = SolagrowPlantRecord.fromJson(map);
+          if (parsed.id.trim().isEmpty) needsIdMigration = true;
+          out.add(parsed);
         }
       }
-      return out;
+      final normalized = ensurePlantIds(out);
+      if (needsIdMigration && normalized.isNotEmpty) {
+        await prefs.setString(
+          growKey,
+          jsonEncode(normalized.map((e) => e.toJson()).toList()),
+        );
+      }
+      return normalized;
     } catch (_) {
       return [];
     }
   }
 
-  Future<void> savePlants(List<SolagrowPlantRecord> records) async {
+  Future<void> savePlants(
+    List<SolagrowPlantRecord> records, {
+    Iterable<String> deletedIds = const [],
+  }) async {
+    final normalized = ensurePlantIds(records, assignNewIds: true);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       growKey,
-      jsonEncode(records.map((e) => e.toJson()).toList()),
+      jsonEncode(normalized.map((e) => e.toJson()).toList()),
     );
-    if (CloudSyncService.instance.isCloudReady) {
-      unawaited(CloudSyncService.instance.pushLocalChanges());
-    }
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: growKey,
+      deletedClientIds: deletedIds,
+    );
   }
 
   Future<List<SolagrowHarvestRecord>> loadHarvests() async {
@@ -270,31 +446,43 @@ class SolagrowStorageService {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return [];
       final out = <SolagrowHarvestRecord>[];
+      var needsIdMigration = false;
       for (final item in decoded) {
-        if (item is Map<String, dynamic>) {
-          out.add(SolagrowHarvestRecord.fromJson(item));
-        } else if (item is Map) {
-          out.add(
-            SolagrowHarvestRecord.fromJson(
-              item.map((k, v) => MapEntry(k.toString(), v)),
-            ),
-          );
+        if (item is Map) {
+          final map = item is Map<String, dynamic>
+              ? item
+              : item.map((k, v) => MapEntry(k.toString(), v));
+          final parsed = SolagrowHarvestRecord.fromJson(map);
+          if (parsed.id.trim().isEmpty) needsIdMigration = true;
+          out.add(parsed);
         }
       }
-      return out;
+      final normalized = ensureHarvestIds(out);
+      if (needsIdMigration && normalized.isNotEmpty) {
+        await prefs.setString(
+          harvestKey,
+          jsonEncode(normalized.map((e) => e.toJson()).toList()),
+        );
+      }
+      return normalized;
     } catch (_) {
       return [];
     }
   }
 
-  Future<void> saveHarvests(List<SolagrowHarvestRecord> records) async {
+  Future<void> saveHarvests(
+    List<SolagrowHarvestRecord> records, {
+    Iterable<String> deletedIds = const [],
+  }) async {
+    final normalized = ensureHarvestIds(records, assignNewIds: true);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       harvestKey,
-      jsonEncode(records.map((e) => e.toJson()).toList()),
+      jsonEncode(normalized.map((e) => e.toJson()).toList()),
     );
-    if (CloudSyncService.instance.isCloudReady) {
-      unawaited(CloudSyncService.instance.pushLocalChanges());
-    }
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: harvestKey,
+      deletedClientIds: deletedIds,
+    );
   }
 }

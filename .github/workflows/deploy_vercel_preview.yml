@@ -1,0 +1,88 @@
+name: Deploy SOLATERRA Web Preview (Staging)
+
+on:
+  push:
+    branches:
+      - staging
+      - preview
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vercel-preview
+  cancel-in-progress: true
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  build_and_deploy_preview:
+    name: Build Flutter Web (Staging) & Deploy to Vercel Preview
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required Staging secrets (without printing values)
+        shell: bash
+        env:
+          CHECK_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          CHECK_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          CHECK_AI_BASE_URL: ${{ secrets.STAGING_SOLATERRA_AI_BASE_URL }}
+        run: |
+          MISSING=0
+          if [[ "$CHECK_SUPABASE_URL" == https://* ]]; then
+            echo "STAGING_SUPABASE_URL: VALID_HTTPS (length=${#CHECK_SUPABASE_URL})"
+          else
+            echo "STAGING_SUPABASE_URL: MISSING or INVALID" >&2
+            MISSING=1
+          fi
+          if [ -n "$CHECK_SUPABASE_ANON_KEY" ]; then
+            echo "STAGING_SUPABASE_ANON_KEY: AVAILABLE (length=${#CHECK_SUPABASE_ANON_KEY})"
+          else
+            echo "STAGING_SUPABASE_ANON_KEY: MISSING" >&2
+            MISSING=1
+          fi
+          if [[ "$CHECK_AI_BASE_URL" == https://* ]]; then
+            echo "STAGING_SOLATERRA_AI_BASE_URL: VALID_HTTPS (length=${#CHECK_AI_BASE_URL})"
+          else
+            echo "STAGING_SOLATERRA_AI_BASE_URL: MISSING or INVALID" >&2
+            MISSING=1
+          fi
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Setup Flutter 3.50.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: "stable"
+          cache: true
+
+      - name: Build Flutter Web staging bundle
+        env:
+          SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          SOLATERRA_AI_BASE_URL: ${{ secrets.STAGING_SOLATERRA_AI_BASE_URL }}
+        run: |
+          chmod +x scripts/build_web.sh
+          ./scripts/build_web.sh
+
+      - name: Setup Node.js for Vercel CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel Preview environment configuration
+        run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Package prebuilt output for Vercel Preview
+        run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
+
+           - name: Deploy build/web to Vercel Preview (NON-PRODUCTION)
+        run: vercel deploy --prebuilt --target=preview --token=${{ secrets.VERCEL_TOKEN }}

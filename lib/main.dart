@@ -1,9 +1,12 @@
 import 'dart:convert';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+// ignore: depend_on_referenced_packages
 import 'package:timezone/data/latest.dart' as tz;
+// ignore: depend_on_referenced_packages
 import 'package:timezone/timezone.dart' as tz;
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/auth/pages/auth_gate.dart';
@@ -23,10 +26,12 @@ export 'package:solaterra/features/profile/pages/profile_page.dart';
 import 'package:solaterra/features/solacare/pages/solacare_page.dart';
 import 'package:solaterra/features/solaclimate/pages/solaclimate_page.dart';
 import 'package:solaterra/features/solafarm/pages/solafarm_page.dart';
+import 'package:solaterra/features/solagrow/models/solagrow_models.dart';
 import 'package:solaterra/features/solagrow/pages/solagrow_redesign_page.dart';
 import 'package:solaterra/features/solaseed/pages/solaseed_page.dart';
 import 'package:solaterra/features/solasoil/pages/solasoil_page.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_page.dart';
+import 'package:solaterra/features/splash/pages/solaterra_splash_page.dart';
 import 'package:solaterra/features/solaly/pages/solaly_page.dart';
 import 'package:solaterra/features/solainsight/pages/solainsight_page.dart';
 import 'package:solaterra/features/solainsight/services/dashboard_controller.dart';
@@ -71,12 +76,18 @@ class SolaterraApp extends StatelessWidget {
   final DashboardController? dashboardController;
   final AuthGateway? authGateway;
   final CloudSyncService? cloudSyncService;
+  final bool showSplash;
+  final bool showWelcome;
+  final Duration splashDuration;
 
   const SolaterraApp({
     super.key,
     this.dashboardController,
     this.authGateway,
     this.cloudSyncService,
+    this.showSplash = true,
+    this.showWelcome = true,
+    this.splashDuration = const Duration(milliseconds: 2200),
   });
 
   @override
@@ -94,13 +105,18 @@ class SolaterraApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      home: AuthGate(
-        authGateway: authGateway ?? const SupabaseAuthGateway(),
-        cloudSyncService: cloudSyncService ?? CloudSyncService.instance,
-        authenticatedBuilder: (context, account, onLogout) => MainNavigation(
-          dashboardController: dashboardController,
-          authAccount: account,
-          onLogout: onLogout,
+      home: SolaterraSplashGate(
+        enabled: showSplash,
+        displayDuration: splashDuration,
+        childBuilder: (_) => AuthGate(
+          authGateway: authGateway ?? const SupabaseAuthGateway(),
+          cloudSyncService: cloudSyncService ?? CloudSyncService.instance,
+          enableWelcomeScreen: showWelcome,
+          authenticatedBuilder: (context, account, onLogout) => MainNavigation(
+            dashboardController: dashboardController,
+            authAccount: account,
+            onLogout: onLogout,
+          ),
         ),
       ),
     );
@@ -1254,67 +1270,122 @@ class GrowthEntry {
 
 
 class HarvestRecord {
+  final String id;
   final String plantName;
+  final String? cropId;
   final DateTime harvestDate;
   final double weight;
   final String note;
+  final String? planId;
 
   HarvestRecord({
+    this.id = '',
     required this.plantName,
+    this.cropId,
     required this.harvestDate,
     required this.weight,
     required this.note,
+    this.planId,
   });
+
+  String get effectiveId => id.trim().isNotEmpty
+      ? id.trim()
+      : SolagrowHarvestRecord.legacyMigrationId(
+          plantName: plantName,
+          harvestDate: harvestDate,
+          weight: weight,
+        );
+
+  HarvestRecord copyWith({
+    String? id,
+    String? plantName,
+    String? cropId,
+    DateTime? harvestDate,
+    double? weight,
+    String? note,
+    String? planId,
+  }) {
+    return HarvestRecord(
+      id: id ?? this.id,
+      plantName: plantName ?? this.plantName,
+      cropId: cropId ?? this.cropId,
+      harvestDate: harvestDate ?? this.harvestDate,
+      weight: weight ?? this.weight,
+      note: note ?? this.note,
+      planId: planId ?? this.planId,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {
+      if (id.trim().isNotEmpty) 'id': id.trim(),
       'plantName': plantName,
+      if (cropId != null && cropId!.trim().isNotEmpty) 'cropId': cropId!.trim(),
       'harvestDate': harvestDate.toIso8601String(),
       'weight': weight,
       'note': note,
+      if (planId != null && planId!.trim().isNotEmpty) 'planId': planId!.trim(),
     };
   }
 
   factory HarvestRecord.fromJson(Map<String, dynamic> json) {
+    final rawCrop = json['cropId']?.toString().trim();
+    final rawPlan = json['planId']?.toString().trim();
     return HarvestRecord(
+      id: (json['id'] ?? '').toString().trim(),
       plantName: json['plantName'],
+      cropId: (rawCrop != null && rawCrop.isNotEmpty) ? rawCrop : null,
       harvestDate: DateTime.parse(json['harvestDate']),
       weight: (json['weight'] as num).toDouble(),
       note: json['note'] ?? '',
+      planId: (rawPlan != null && rawPlan.isNotEmpty) ? rawPlan : null,
     );
   }
 }
 
 class PlantRecord {
+  final String id;
   final String name;
+  final String? cropId;
   final DateTime plantingDate;
   final double height;
   final String note;
   final List<GrowthEntry> history;
+  final String? planId;
 
   PlantRecord({
+    this.id = '',
     required this.name,
+    this.cropId,
     required this.plantingDate,
     required this.height,
     required this.note,
     this.history = const [],
+    this.planId,
   });
 
   int get age => DateTime.now().difference(plantingDate).inDays;
 
   Map<String, dynamic> toJson() {
     return {
+      if (id.trim().isNotEmpty) 'id': id.trim(),
       'name': name,
+      if (cropId != null && cropId!.trim().isNotEmpty) 'cropId': cropId!.trim(),
       'plantingDate': plantingDate.toIso8601String(),
       'height': height,
       'note': note,
       'history': history.map((item) => item.toJson()).toList(),
+      if (planId != null && planId!.trim().isNotEmpty) 'planId': planId!.trim(),
     };
   }
 
   factory PlantRecord.fromJson(Map<String, dynamic> json) {
+    final rawCrop = json['cropId']?.toString().trim();
+    final rawPlan = json['planId']?.toString().trim();
     return PlantRecord(
+      id: (json['id'] ?? '').toString().trim(),
       name: json['name'],
+      cropId: (rawCrop != null && rawCrop.isNotEmpty) ? rawCrop : null,
       plantingDate: DateTime.parse(json['plantingDate']),
       height: (json['height'] as num).toDouble(),
       note: json['note'] ?? '',
@@ -1323,6 +1394,7 @@ class PlantRecord {
                 Map<String, dynamic>.from(item),
               ))
           .toList(),
+      planId: (rawPlan != null && rawPlan.isNotEmpty) ? rawPlan : null,
     );
   }
 }
@@ -1508,7 +1580,7 @@ void lihatRiwayatPanen() {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: forestGreen.withOpacity(0.1),
+                  color: forestGreen.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
@@ -1645,7 +1717,7 @@ Future<void> editPanen(int index) async {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
-                    value: selectedPlant,
+                    initialValue: selectedPlant,
                     decoration: const InputDecoration(
                       labelText: 'Pilih Tanaman',
                     ),
@@ -1764,7 +1836,7 @@ Future<void> editPanen(int index) async {
 
     await saveHarvestRecords();
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -1809,6 +1881,7 @@ Future<void> hapusPanen(
   );
 
   if (konfirmasi == true) {
+    if (!dialogContext.mounted) return;
     Navigator.pop(dialogContext);
 
     setState(() {
@@ -1817,7 +1890,7 @@ Future<void> hapusPanen(
 
     await saveHarvestRecords();
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -1993,7 +2066,7 @@ noteController.dispose();
 
     await saveHarvestRecords();
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -2219,7 +2292,7 @@ await Future.delayed(const Duration(milliseconds: 300));
                     const Text('Jenis tanaman'),
                     const SizedBox(height: 7),
                     DropdownButtonFormField<String>(
-                      value: selectedPlant,
+                      initialValue: selectedPlant,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                       ),
@@ -2398,7 +2471,7 @@ Future<void> editPlant(PlantRecord record) async {
                   const Text('Jenis tanaman'),
                   const SizedBox(height: 7),
                   DropdownButtonFormField<String>(
-                    value: selectedPlant,
+                    initialValue: selectedPlant,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
                     ),
@@ -2552,7 +2625,7 @@ if (result != null && mounted) {
 
     await saveRecords();
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -2917,6 +2990,7 @@ IconButton(
 
 IconButton(                     
 onPressed: () async {
+  final messenger = ScaffoldMessenger.of(context);
   setState(() {
     records.remove(record);
   });
@@ -2925,7 +2999,7 @@ onPressed: () async {
 
   if (!mounted) return;
 
-  ScaffoldMessenger.of(context).showSnackBar(
+  messenger.showSnackBar(
     const SnackBar(
       content: Text('Data tanaman berhasil dihapus!'),
     ),
@@ -3012,7 +3086,7 @@ ElevatedButton.icon(
       minute: selectedTime.minute,
     );
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -3198,16 +3272,48 @@ PlantRecord? findPlant(String name) {
   // SAVE DATA
   // =============================
 
-  Future<void> saveHarvestRecords() async {
+  Future<void> saveHarvestRecords({
+    Iterable<String> deletedIds = const [],
+  }) async {
     final prefs = await SharedPreferences.getInstance();
 
+    final seen = <String>{};
+    final legacyCounts = <String, int>{};
+    final normalized = harvestRecords.map((record) {
+      var id = record.id.trim();
+      if (id.isEmpty) {
+        final base = SolagrowHarvestRecord.legacyMigrationId(
+          plantName: record.plantName,
+          harvestDate: record.harvestDate,
+          weight: record.weight,
+        );
+        final count = (legacyCounts[base] ?? 0) + 1;
+        legacyCounts[base] = count;
+        id = SolagrowHarvestRecord.legacyMigrationId(
+          plantName: record.plantName,
+          harvestDate: record.harvestDate,
+          weight: record.weight,
+          duplicateIndex: count,
+        );
+      }
+      while (!seen.add(id)) {
+        id = SolagrowHarvestRecord.generateId();
+      }
+      return id == record.id ? record : record.copyWith(id: id);
+    }).toList();
+
+    harvestRecords = normalized;
     final encodedData = jsonEncode(
-      harvestRecords.map((item) => item.toJson()).toList(),
+      normalized.map((item) => item.toJson()).toList(),
     );
 
     await prefs.setString(
       'solaharvest_records',
       encodedData,
+    );
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: 'solaharvest_records',
+      deletedClientIds: deletedIds,
     );
   }
 
@@ -3426,13 +3532,22 @@ PlantRecord? findPlant(String name) {
                       return;
                     }
 
+                    final existingId = existing?.id.trim() ?? '';
+                    final resolvedCropId = existing?.cropId ??
+                        plant?.cropId ??
+                        SolaterraCropCatalog.resolveCropId(selectedPlant).name;
                     Navigator.pop(
                       dialogContext,
                       HarvestRecord(
+                        id: existingId.isNotEmpty
+                            ? existingId
+                            : SolagrowHarvestRecord.generateId(),
                         plantName: selectedPlant,
+                        cropId: resolvedCropId,
                         harvestDate: selectedDate,
                         weight: weight,
                         note: noteController.text.trim(),
+                        planId: existing?.planId ?? plant?.planId,
                       ),
                     );
                   },
@@ -3457,7 +3572,7 @@ PlantRecord? findPlant(String name) {
 
     await saveHarvestRecords();
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -3507,13 +3622,14 @@ PlantRecord? findPlant(String name) {
 
     if (confirmed != true || !mounted) return;
 
+    final removed = harvestRecords[index];
     setState(() {
       harvestRecords.removeAt(index);
     });
 
-    await saveHarvestRecords();
+    await saveHarvestRecords(deletedIds: [removed.effectiveId]);
 
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(

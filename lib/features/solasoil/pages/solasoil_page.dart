@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
 import 'package:solaterra/features/solasoil/models/soil_photo_analysis_result.dart';
 import 'package:solaterra/features/solasoil/services/soil_controller.dart';
@@ -594,6 +595,20 @@ class _SolasoilPageState extends State<SolasoilPage> {
               ),
             ),
             const SizedBox(height: 12),
+          ] else if (record.cloudPhotoPath != null &&
+              record.cloudPhotoPath!.isNotEmpty) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: CloudPhotoImage(
+                localPath: record.imagePath,
+                cloudPhotoPath: record.cloudPhotoPath,
+                height: 170,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                placeholder: const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: 12),
           ],
 
           Wrap(
@@ -842,16 +857,30 @@ class _SolasoilPageState extends State<SolasoilPage> {
                     padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEAF3EC),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.terrain_rounded,
-                            color: SoilUiTokens.forestGreen,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: CloudPhotoImage(
+                              localPath: rec.imagePath,
+                              cloudPhotoPath: rec.cloudPhotoPath,
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                              placeholder: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEAF3EC),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.terrain_rounded,
+                                  color: SoilUiTokens.forestGreen,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),

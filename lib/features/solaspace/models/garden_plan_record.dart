@@ -22,6 +22,7 @@ class GardenPlanRecord {
   final String id;
   final String title;
   final String imagePath;
+  final String? cloudPhotoPath;
   final DateTime createdAt;
   final GardenPlannerInput input;
   final String analysisStatus;
@@ -39,6 +40,7 @@ class GardenPlanRecord {
     required this.id,
     required this.title,
     required this.imagePath,
+    this.cloudPhotoPath,
     required this.createdAt,
     required this.input,
     required this.analysisStatus,
@@ -79,6 +81,8 @@ class GardenPlanRecord {
     String? id,
     String? title,
     String? imagePath,
+    String? cloudPhotoPath,
+    bool clearCloudPhotoPath = false,
     DateTime? createdAt,
     GardenPlannerInput? input,
     String? analysisStatus,
@@ -97,6 +101,9 @@ class GardenPlanRecord {
       id: id ?? this.id,
       title: title ?? this.title,
       imagePath: imagePath ?? this.imagePath,
+      cloudPhotoPath: clearCloudPhotoPath
+          ? null
+          : (cloudPhotoPath ?? this.cloudPhotoPath),
       createdAt: createdAt ?? this.createdAt,
       input: input ?? this.input,
       analysisStatus: analysisStatus ?? this.analysisStatus,
@@ -119,6 +126,8 @@ class GardenPlanRecord {
       'id': id,
       'title': title,
       'imagePath': imagePath,
+      if (cloudPhotoPath != null && cloudPhotoPath!.isNotEmpty)
+        'cloudPhotoPath': cloudPhotoPath,
       'createdAt': createdAt.toIso8601String(),
       'input': input.toJson(),
       'analysisStatus': analysisStatus,
@@ -196,10 +205,17 @@ class GardenPlanRecord {
         ? 'Kebun ${input.locationType!.displayName}'
         : 'Analisis Kebun (Deteksi Foto)';
 
+    final rawCloudPath = (json['cloudPhotoPath'] ?? json['photo_storage_path'])
+        ?.toString()
+        .trim();
+
     return GardenPlanRecord(
       id: json['id']?.toString() ?? '',
       title: rawTitle.isNotEmpty ? rawTitle : fallbackTitle,
       imagePath: json['imagePath'] is String ? json['imagePath'] as String : '',
+      cloudPhotoPath: (rawCloudPath != null && rawCloudPath.isNotEmpty)
+          ? rawCloudPath
+          : null,
       createdAt: parsedDate,
       input: input,
       analysisStatus: json['analysisStatus'] is String &&

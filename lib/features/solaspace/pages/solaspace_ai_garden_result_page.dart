@@ -1,8 +1,12 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
+import 'package:solaterra/features/cloud_sync/services/session_photo_memory_cache.dart';
+import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/solaly/pages/solaly_page.dart';
 import 'package:solaterra/features/solaly/services/solaly_context_builder.dart';
 import 'package:solaterra/features/solaspace/models/garden_analysis_result.dart';
@@ -35,6 +39,7 @@ class SolaspaceAiGardenResultPage extends StatefulWidget {
   final GardenPlanRecord record;
   final GardenAnalysisRunner? runner;
   final GardenStorageService? storageService;
+  final CloudSyncService? cloudSyncService;
   final GardenVisualizationService? visualizationService;
   final GardenVisualizationStorageService? visualizationStorageService;
   final ValueChanged<GardenPlanRecord>? onRecordUpdated;
@@ -44,6 +49,7 @@ class SolaspaceAiGardenResultPage extends StatefulWidget {
     required this.record,
     this.runner,
     this.storageService,
+    this.cloudSyncService,
     this.visualizationService,
     this.visualizationStorageService,
     this.onRecordUpdated,
@@ -87,6 +93,7 @@ class _SolaspaceAiGardenResultPageState
     try {
       final outcome = await runner.runOnExistingRecord(
         _record,
+        cloudSyncService: widget.cloudSyncService,
         markPendingInStorage: true,
         onPendingSaved: (pending) {
           if (!mounted) return;
@@ -364,6 +371,7 @@ class _SolaspaceAiGardenResultPageState
                       record: _record,
                       visualizationService: widget.visualizationService,
                       storageService: widget.visualizationStorageService,
+                      cloudSyncService: widget.cloudSyncService,
                     ),
                   ),
                 );
@@ -482,8 +490,17 @@ class _SolaspaceAiGardenResultPageState
 
   Widget _buildPhotoAndHeaderCard() {
     final input = _record.input;
-    final hasFile =
-        _record.imagePath.isNotEmpty && File(_record.imagePath).existsSync();
+    final sync = widget.cloudSyncService ?? CloudSyncService.instance;
+    final hasFile = !kIsWeb &&
+        _record.imagePath.isNotEmpty &&
+        localPhotoFileExistsSync(_record.imagePath);
+    final hasCachedBytes = SessionPhotoMemoryCache.instance.getBytes(
+          userId: sync.effectiveUserId,
+          moduleName: 'solaspace',
+          recordId: _record.id,
+        ) !=
+        null;
+    final hasCloudPhoto = _record.cloudPhotoPath?.trim().isNotEmpty ?? false;
     final dimsText = input.hasManualLengthAndWidth
         ? (input.estimatedHeightM != null
             ? 'Input ${_formatNum(input.estimatedLengthM!)} × ${_formatNum(input.estimatedWidthM!)} × ${_formatNum(input.estimatedHeightM!)} m'
@@ -502,14 +519,19 @@ class _SolaspaceAiGardenResultPageState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (hasFile)
+          if (hasFile || hasCachedBytes || hasCloudPhoto)
             SizedBox(
               width: double.infinity,
               height: 200,
-              child: Image.file(
-                File(_record.imagePath),
+              child: CloudPhotoImage(
+                localPath: _record.imagePath,
+                cloudPhotoPath: _record.cloudPhotoPath,
+                cacheModule: 'solaspace',
+                cacheRecordId: _record.id,
+                height: 200,
+                width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _buildMissingPhotoPlaceholder(),
+                placeholder: _buildMissingPhotoPlaceholder(),
               ),
             )
           else

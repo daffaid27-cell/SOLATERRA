@@ -66,6 +66,15 @@ class SupabaseConfig {
     return true;
   }
 
+  /// Mendeteksi format key `sb_publishable_...` (baru) vs Legacy JWT (`eyJ...`).
+  static bool isNewPublishableKey(String raw) =>
+      sanitizeKey(raw).startsWith('sb_publishable_');
+
+  static bool isLegacyJwtAnonKey(String raw) {
+    final cleaned = sanitizeKey(raw);
+    return cleaned.startsWith('eyJ') && cleaned.split('.').length == 3;
+  }
+
   static bool get isConfigured =>
       isValidUrl(url) && isValidAnonKey(anonKey);
 

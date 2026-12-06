@@ -1,5 +1,6 @@
-import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaspace/models/garden_plan_record.dart';
 import 'package:solaterra/features/solaspace/models/garden_planner_request.dart';
 import 'package:solaterra/features/solaspace/services/garden_ai_service.dart';
@@ -60,14 +61,42 @@ class GardenAnalysisRunner {
     return normalized;
   }
 
-  /// Menjalankan analisis AI untuk [record] yang fotonya sudah tersimpan
-  /// permanen, lalu memperbarui status dan hasilnya melalui [storageService].
+  /// Menjalankan analisis AI untuk [record] secara lintas platform (baik dari
+  /// [imageBytes] Web/RAM, [record.imagePath] lokal, maupun unduhan privat [record.cloudPhotoPath]),
+  /// lalu mengunggah foto privat jika belum memiliki `cloudPhotoPath`.
   Future<GardenAnalysisOutcome> runOnExistingRecord(
     GardenPlanRecord record, {
+    Uint8List? imageBytes,
+    String fileName = 'garden.jpg',
+    CloudSyncService? cloudSyncService,
     bool markPendingInStorage = true,
     void Function(GardenPlanRecord pendingRecord)? onPendingSaved,
   }) async {
-    if (!await File(record.imagePath).exists()) {
+    final sync = cloudSyncService ?? CloudSyncService.instance;
+    if (imageBytes != null && imageBytes.isNotEmpty) {
+      await sync.cacheSessionPhotoBytes(
+        moduleName: 'solaspace',
+        recordId: record.id,
+        bytes: imageBytes,
+        fileName: fileName,
+      );
+    }
+
+    final resolvedPhoto = (imageBytes != null && imageBytes.isNotEmpty)
+        ? (bytes: imageBytes, fileName: fileName)
+        : await (() async {
+            final entry = await sync.resolvePhotoBytes(
+              localPath: record.imagePath,
+              cloudPhotoPath: record.cloudPhotoPath,
+              cacheModule: 'solaspace',
+              cacheRecordId: record.id,
+            );
+            return entry == null
+                ? null
+                : (bytes: entry.bytes, fileName: entry.fileName);
+          })();
+
+    if (resolvedPhoto == null || resolvedPhoto.bytes.isEmpty) {
       final missingRecord = record.copyWith(
         analysisStatus: GardenAnalysisStatus.failed,
         errorMessage:
@@ -83,20 +112,57 @@ class GardenAnalysisRunner {
       );
     }
 
-    var activeRecord = record;
-    if (markPendingInStorage) {
-      activeRecord = record.copyWith(
-        analysisStatus: GardenAnalysisStatus.analyzing,
-        clearErrorMessage: true,
+    var uploadedCloudPath = record.cloudPhotoPath;
+    String? uploadWarning;
+    if ((uploadedCloudPath == null || uploadedCloudPath.isEmpty) &&
+        sync.isCloudReady) {
+      uploadedCloudPath = await sync.uploadModulePhotoBytes(
+        moduleName: 'solaspace',
+        recordId: record.id,
+        bytes: resolvedPhoto.bytes,
+        fileName: resolvedPhoto.fileName,
+        existingCloudPath: record.cloudPhotoPath,
+        onError: (msg) => uploadWarning = msg,
       );
-      await storageService.updateRecord(activeRecord);
+    }
+
+    var activeRecord = record.copyWith(cloudPhotoPath: uploadedCloudPath);
+    if (markPendingInStorage || uploadedCloudPath != record.cloudPhotoPath) {
+      activeRecord = activeRecord.copyWith(
+        analysisStatus: markPendingInStorage
+            ? GardenAnalysisStatus.analyzing
+            : activeRecord.analysisStatus,
+        clearErrorMessage: markPendingInStorage,
+      );
+      try {
+        await storageService.updateRecord(activeRecord);
+      } catch (_) {
+        if (uploadedCloudPath != record.cloudPhotoPath) {
+          await sync.rollbackFailedPhotoSave(
+            uploadedCloudPath: uploadedCloudPath,
+            preservedOldCloudPath: record.cloudPhotoPath,
+          );
+        }
+        rethrow;
+      }
+      if (uploadedCloudPath != null &&
+          uploadedCloudPath.isNotEmpty &&
+          record.cloudPhotoPath != null &&
+          record.cloudPhotoPath!.isNotEmpty &&
+          uploadedCloudPath != record.cloudPhotoPath) {
+        await sync.commitPhotoReplacement(
+          oldCloudPath: record.cloudPhotoPath,
+          newCloudPath: uploadedCloudPath,
+        );
+      }
       onPendingSaved?.call(activeRecord);
     }
 
     try {
-      final result = await aiService.analyzeGardenLocation(
-        imagePath: activeRecord.imagePath,
+      final result = await aiService.analyzeGardenLocationBytes(
+        bytes: resolvedPhoto.bytes,
         input: activeRecord.input,
+        fileName: resolvedPhoto.fileName,
       );
 
       final nextStatus = result.isPhotoSufficient
@@ -123,14 +189,19 @@ class GardenAnalysisRunner {
 
       await storageService.updateRecord(updatedRecord);
 
-      final message = result.isPhotoSufficient
+      final baseMessage = result.isPhotoSufficient
           ? 'Rekomendasi kebun ($resolvedLocationName) selesai!'
           : 'Foto memiliki keterbatasan visual. Lihat catatan dan saran pada hasil.';
+      final finalMessage = (uploadWarning != null &&
+              (updatedRecord.cloudPhotoPath == null ||
+                  updatedRecord.cloudPhotoPath!.isEmpty))
+          ? '$baseMessage (Foto tersimpan lokal dan akan disinkronkan saat online.)'
+          : baseMessage;
 
       return GardenAnalysisOutcome(
         record: updatedRecord,
         isSuccess: true,
-        message: message,
+        message: finalMessage,
       );
     } catch (error) {
       final message = error is GardenAiException

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_record.dart';
 
 /// Penyimpanan riwayat analisis SOLASEED pada SharedPreferences (`solaseed_records_v1`).
@@ -39,8 +40,10 @@ class SeedStorageService {
   }
 
   Future<List<SeedAnalysisRecord>> saveRecords(
-    List<SeedAnalysisRecord> records,
-  ) async {
+    List<SeedAnalysisRecord> records, {
+    List<({String clientId, List<String> cloudPhotoPaths})> deletedItems =
+        const [],
+  }) async {
     final sorted = List<SeedAnalysisRecord>.from(records)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final bounded = sorted.take(maxStoredRecords).toList(growable: false);
@@ -49,6 +52,10 @@ class SeedStorageService {
     await prefs.setString(
       storageKey,
       jsonEncode(bounded.map((r) => r.toJson()).toList()),
+    );
+    await CloudSyncService.instance.notifyLocalChange(
+      localKey: storageKey,
+      deletedItems: deletedItems,
     );
     return bounded;
   }
@@ -64,7 +71,21 @@ class SeedStorageService {
 
   Future<List<SeedAnalysisRecord>> deleteRecord(String id) async {
     final existing = await loadRecords();
+    final removed = existing.where((r) => r.id == id).toList();
     final updated = existing.where((r) => r.id != id).toList();
-    return saveRecords(updated);
+    return saveRecords(
+      updated,
+      deletedItems: removed
+          .map(
+            (r) => (
+              clientId: r.id,
+              cloudPhotoPaths: <String>[
+                if (r.cloudPhotoPath != null && r.cloudPhotoPath!.isNotEmpty)
+                  r.cloudPhotoPath!,
+              ],
+            ),
+          )
+          .toList(),
+    );
   }
 }

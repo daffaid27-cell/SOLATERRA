@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaclimate/models/climate_history.dart';
 import 'package:solaterra/features/solaclimate/models/climate_weather_data.dart';
 
@@ -134,6 +135,7 @@ class ClimateHistoryService {
       storageKey,
       jsonEncode(trimmed.map((e) => e.toJson()).toList()),
     );
+    await CloudSyncService.instance.notifyLocalChange(localKey: storageKey);
     return trimmed;
   }
 

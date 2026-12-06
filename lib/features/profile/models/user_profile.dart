@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// Preset avatar lokal agar pengguna tetap memiliki identitas visual
@@ -37,6 +38,8 @@ class UserProfile {
   final String farmingFocus;
   final UserAvatarPreset avatarPreset;
   final String? avatarBase64;
+  final String? avatarStoragePath;
+  final String? avatarSyncHash;
   final DateTime? updatedAt;
 
   const UserProfile({
@@ -46,6 +49,8 @@ class UserProfile {
     this.farmingFocus = '',
     this.avatarPreset = UserAvatarPreset.leaf,
     this.avatarBase64,
+    this.avatarStoragePath,
+    this.avatarSyncHash,
     this.updatedAt,
   });
 
@@ -69,6 +74,10 @@ class UserProfile {
     UserAvatarPreset? avatarPreset,
     String? avatarBase64,
     bool clearAvatarBase64 = false,
+    String? avatarStoragePath,
+    bool clearAvatarStoragePath = false,
+    String? avatarSyncHash,
+    bool clearAvatarSyncHash = false,
     DateTime? updatedAt,
   }) {
     return UserProfile(
@@ -80,6 +89,12 @@ class UserProfile {
       avatarBase64: clearAvatarBase64
           ? null
           : (avatarBase64 ?? this.avatarBase64),
+      avatarStoragePath: clearAvatarStoragePath
+          ? null
+          : (avatarStoragePath ?? this.avatarStoragePath),
+      avatarSyncHash: clearAvatarSyncHash
+          ? null
+          : (avatarSyncHash ?? this.avatarSyncHash),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -93,6 +108,10 @@ class UserProfile {
       'avatarPreset': avatarPreset.name,
       if (avatarBase64 != null && avatarBase64!.isNotEmpty)
         'avatarBase64': avatarBase64,
+      if (avatarStoragePath != null && avatarStoragePath!.isNotEmpty)
+        'avatarStoragePath': avatarStoragePath,
+      if (avatarSyncHash != null && avatarSyncHash!.isNotEmpty)
+        'avatarSyncHash': avatarSyncHash,
       if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
     };
   }
@@ -100,6 +119,10 @@ class UserProfile {
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     final rawRole = json['role']?.toString() ?? 'Petani';
     final safeRole = roleOptions.contains(rawRole) ? rawRole : 'Petani';
+    final rawStorage = (json['avatarStoragePath'] ?? json['avatar_storage_path'])
+        ?.toString()
+        .trim();
+    final rawHash = json['avatarSyncHash']?.toString().trim();
     return UserProfile(
       displayName: json['displayName']?.toString() ?? '',
       role: safeRole,
@@ -107,6 +130,10 @@ class UserProfile {
       farmingFocus: json['farmingFocus']?.toString() ?? '',
       avatarPreset: UserAvatarPreset.fromKey(json['avatarPreset']?.toString()),
       avatarBase64: json['avatarBase64']?.toString(),
+      avatarStoragePath:
+          (rawStorage != null && rawStorage.isNotEmpty) ? rawStorage : null,
+      avatarSyncHash:
+          (rawHash != null && rawHash.isNotEmpty) ? rawHash : null,
       updatedAt: json['updatedAt'] != null
           ? DateTime.tryParse(json['updatedAt'].toString())
           : null,

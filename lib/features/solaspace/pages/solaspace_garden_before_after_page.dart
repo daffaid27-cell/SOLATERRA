@@ -1,8 +1,14 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_size_guard.dart';
+import 'package:solaterra/features/cloud_sync/services/session_photo_memory_cache.dart';
+import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/solaspace/models/garden_plan_record.dart';
 import 'package:solaterra/features/solaspace/models/garden_visualization_models.dart';
 import 'package:solaterra/features/solaspace/services/garden_visualization_service.dart';
@@ -22,12 +28,19 @@ class SolaspaceGardenBeforeAfterPage extends StatefulWidget {
   final GardenPlanRecord record;
   final GardenVisualizationService? visualizationService;
   final GardenVisualizationStorageService? storageService;
+  final CloudSyncService? cloudSyncService;
+  final Future<XFile?> Function(ImageSource source)? imagePickerOverride;
+  final Future<CrossPlatformPickedPhoto?> Function(ImageSource source)?
+      onPickPhoto;
 
   const SolaspaceGardenBeforeAfterPage({
     super.key,
     required this.record,
     this.visualizationService,
     this.storageService,
+    this.cloudSyncService,
+    this.imagePickerOverride,
+    this.onPickPhoto,
   });
 
   @override
@@ -37,10 +50,13 @@ class SolaspaceGardenBeforeAfterPage extends StatefulWidget {
 
 class _SolaspaceGardenBeforeAfterPageState
     extends State<SolaspaceGardenBeforeAfterPage> {
+  final ImagePicker _picker = ImagePicker();
   late final GardenVisualizationService _service;
   late final bool _ownsService;
   late final GardenVisualizationStorageService _storage;
+  late final CloudSyncService _syncService;
 
+  CrossPlatformPickedPhoto? _customBeforePhoto;
   GardenVisualizationRecord? _savedViz;
   bool _isLoadingSaved = true;
   bool _isGenerating = false;
@@ -56,6 +72,7 @@ class _SolaspaceGardenBeforeAfterPageState
     _service = widget.visualizationService ?? GardenVisualizationService();
     _storage =
         widget.storageService ?? const GardenVisualizationStorageService();
+    _syncService = widget.cloudSyncService ?? CloudSyncService.instance;
     _loadExistingVisualization();
   }
 
@@ -70,13 +87,98 @@ class _SolaspaceGardenBeforeAfterPageState
   Future<void> _loadExistingVisualization() async {
     final existing = await _storage.loadByGardenRecordId(widget.record.id);
     if (!mounted) return;
-    final hasValidAfterFile = existing != null &&
+    final hasLocalAfter = !kIsWeb &&
+        existing != null &&
         existing.afterImagePath.isNotEmpty &&
-        File(existing.afterImagePath).existsSync();
+        localPhotoFileExistsSync(existing.afterImagePath);
+    final hasCachedAfter = existing != null &&
+        SessionPhotoMemoryCache.instance.getBytes(
+              userId: _syncService.effectiveUserId,
+              moduleName: 'solaspace_viz_after',
+              recordId: existing.id,
+            ) !=
+            null;
+    final hasCloudAfter =
+        existing?.cloudAfterPhotoPath?.trim().isNotEmpty ?? false;
+    final hasValidAfter =
+        existing != null && (hasLocalAfter || hasCachedAfter || hasCloudAfter);
     setState(() {
-      _savedViz = hasValidAfterFile ? existing : null;
+      _savedViz = hasValidAfter ? existing : null;
       _isLoadingSaved = false;
     });
+  }
+
+  Future<void> _pickBeforePhoto(ImageSource source) async {
+    if (_isGenerating) return;
+    try {
+      CrossPlatformPickedPhoto? pickedPhoto;
+      if (widget.onPickPhoto != null) {
+        pickedPhoto = await widget.onPickPhoto!(source);
+      } else {
+        final XFile? picked = widget.imagePickerOverride != null
+            ? await widget.imagePickerOverride!(source)
+            : await _picker.pickImage(
+                source: source,
+                imageQuality: 85,
+                maxWidth: 1600,
+              );
+        if (picked != null) {
+          final bytes = (!kIsWeb && picked.path.trim().isNotEmpty
+                  ? readLocalPhotoBytesIfExistsSync(picked.path)
+                  : null) ??
+              await picked.readAsBytes();
+          if (bytes.isNotEmpty) {
+            pickedPhoto = CrossPlatformPickedPhoto(
+              bytes: bytes,
+              fileName:
+                  picked.name.isNotEmpty ? picked.name : 'before_garden.jpg',
+              localPath: kIsWeb ? null : picked.path,
+            );
+          }
+        }
+      }
+      if (!mounted || pickedPhoto == null) return;
+      try {
+        pickedPhoto = await PhotoSizeGuard.preparePicked(pickedPhoto);
+      } on PhotoTooLargeException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: SpaceColors.tomatoRed,
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      final selectedBefore = pickedPhoto;
+      if (selectedBefore.wasCompressed) {
+        final from = ((selectedBefore.originalSizeBytes ?? 0) / (1024 * 1024))
+            .toStringAsFixed(1);
+        final to = (selectedBefore.bytes.length / (1024 * 1024))
+            .toStringAsFixed(1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Foto dikompres otomatis dari $from MB menjadi $to MB agar dapat dianalisis.',
+            ),
+            backgroundColor: SpaceColors.forestGreen,
+          ),
+        );
+      }
+      setState(() {
+        _customBeforePhoto = selectedBefore;
+        _errorMessage = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memilih foto lokasi sebelum visualisasi.'),
+          backgroundColor: SpaceColors.tomatoRed,
+        ),
+      );
+    }
   }
 
   Future<void> _generateVisualization() async {
@@ -87,8 +189,23 @@ class _SolaspaceGardenBeforeAfterPageState
     });
 
     try {
+      final resolvedBefore = _customBeforePhoto != null
+          ? CachedPhotoEntry(
+              bytes: _customBeforePhoto!.bytes,
+              fileName: _customBeforePhoto!.fileName,
+            )
+          : await _syncService.resolvePhotoBytes(
+              localPath: widget.record.imagePath,
+              cloudPhotoPath: widget.record.cloudPhotoPath,
+              cacheModule: 'solaspace',
+              cacheRecordId: widget.record.id,
+            );
+
       final response = await _service.generateBeforeAfterVisualization(
         record: widget.record,
+        beforeImageBytes: resolvedBefore?.bytes,
+        fileName: resolvedBefore?.fileName ?? 'before.jpg',
+        cloudSyncService: _syncService,
       );
 
       final savedAfterPath = await _storage.saveVisualizationImageBytes(
@@ -97,11 +214,54 @@ class _SolaspaceGardenBeforeAfterPageState
         mimeType: response.mimeType,
       );
 
+      final vizId = DateTime.now().microsecondsSinceEpoch.toString();
+      if (resolvedBefore != null && resolvedBefore.bytes.isNotEmpty) {
+        await _syncService.cacheSessionPhotoBytes(
+          moduleName: 'solaspace_viz_before',
+          recordId: vizId,
+          bytes: resolvedBefore.bytes,
+          fileName: resolvedBefore.fileName,
+        );
+      }
+      await _syncService.cacheSessionPhotoBytes(
+        moduleName: 'solaspace_viz_after',
+        recordId: vizId,
+        bytes: response.imageBytes,
+        fileName: 'viz_after.${response.mimeType.contains('jpeg') ? 'jpg' : 'png'}',
+      );
+
+      String? cloudBeforePath = widget.record.cloudPhotoPath;
+      String? cloudAfterPath;
+      String? uploadWarning;
+      if (_syncService.isCloudReady) {
+        if (resolvedBefore != null && resolvedBefore.bytes.isNotEmpty) {
+          cloudBeforePath = await _syncService.uploadModulePhotoBytes(
+            moduleName: 'solaspace_viz_before',
+            recordId: vizId,
+            bytes: resolvedBefore.bytes,
+            fileName: resolvedBefore.fileName,
+            existingCloudPath: cloudBeforePath,
+            onError: (msg) => uploadWarning = msg,
+          );
+        }
+        cloudAfterPath = await _syncService.uploadModulePhotoBytes(
+          moduleName: 'solaspace_viz_after',
+          recordId: vizId,
+          bytes: response.imageBytes,
+          fileName:
+              'viz_after.${response.mimeType.contains('jpeg') ? 'jpg' : 'png'}',
+          onError: (msg) => uploadWarning ??= msg,
+        );
+      }
+
+      final beforePath = _customBeforePhoto?.localPath ?? widget.record.imagePath;
       final vizRecord = GardenVisualizationRecord(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: vizId,
         gardenRecordId: widget.record.id,
-        beforeImagePath: widget.record.imagePath,
+        beforeImagePath: beforePath,
         afterImagePath: savedAfterPath,
+        cloudBeforePhotoPath: cloudBeforePath,
+        cloudAfterPhotoPath: cloudAfterPath,
         createdAt: DateTime.now(),
         systemName: widget.record.result?.recommendedSystem.name ??
             'Sistem Kebun Rekomendasi',
@@ -110,7 +270,37 @@ class _SolaspaceGardenBeforeAfterPageState
         conceptLabel: response.conceptLabel,
       );
 
-      await _storage.upsertVisualization(vizRecord);
+      final previousViz = _savedViz;
+      try {
+        await _storage.upsertVisualization(vizRecord);
+      } catch (_) {
+        if (cloudBeforePath != null &&
+            cloudBeforePath != widget.record.cloudPhotoPath &&
+            cloudBeforePath != previousViz?.cloudBeforePhotoPath) {
+          await _syncService.rollbackFailedPhotoSave(
+            uploadedCloudPath: cloudBeforePath,
+            preservedOldCloudPath: previousViz?.cloudBeforePhotoPath,
+          );
+        }
+        if (cloudAfterPath != null &&
+            cloudAfterPath != previousViz?.cloudAfterPhotoPath) {
+          await _syncService.rollbackFailedPhotoSave(
+            uploadedCloudPath: cloudAfterPath,
+            preservedOldCloudPath: previousViz?.cloudAfterPhotoPath,
+          );
+        }
+        rethrow;
+      }
+      if (previousViz != null) {
+        await _syncService.commitPhotoReplacement(
+          oldCloudPath: previousViz.cloudBeforePhotoPath,
+          newCloudPath: cloudBeforePath,
+        );
+        await _syncService.commitPhotoReplacement(
+          oldCloudPath: previousViz.cloudAfterPhotoPath,
+          newCloudPath: cloudAfterPath,
+        );
+      }
       if (!mounted) return;
 
       setState(() {
@@ -118,11 +308,15 @@ class _SolaspaceGardenBeforeAfterPageState
         _sliderPosition = 0.5;
         _viewMode = _BeforeAfterViewMode.slider;
       });
+      final successText = (uploadWarning != null &&
+              (cloudAfterPath == null || cloudAfterPath.isEmpty))
+          ? 'Visualisasi kebun Before–After dibuat (tersimpan lokal, menunggu sinkronisasi cloud).'
+          : 'Visualisasi kebun Before–After berhasil dibuat!';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Visualisasi kebun Before–After berhasil dibuat!'),
+          SnackBar(
+            content: Text(successText),
             backgroundColor: SpaceColors.forestGreen,
           ),
         );
@@ -145,6 +339,38 @@ class _SolaspaceGardenBeforeAfterPageState
 
     setState(() => _isSavingCopy = true);
     try {
+      if (kIsWeb) {
+        final resolvedAfter = await _syncService.resolvePhotoBytes(
+          localPath: viz.afterImagePath,
+          cloudPhotoPath: viz.cloudAfterPhotoPath,
+          cacheModule: 'solaspace_viz_after',
+          cacheRecordId: viz.id,
+        );
+        if (resolvedAfter == null || resolvedAfter.bytes.isEmpty) {
+          throw const FormatException('Bytes gambar visualisasi belum tersedia.');
+        }
+        final exportName = await _storage.saveUserExportCopy(
+          sourceImagePath: viz.afterImagePath,
+          gardenRecordId: widget.record.id,
+          memoryBytes: resolvedAfter.bytes,
+        );
+        await XFile.fromData(
+          resolvedAfter.bytes,
+          mimeType: exportName.endsWith('.jpg') ? 'image/jpeg' : 'image/png',
+          name: exportName,
+        ).saveTo(exportName);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Gambar visualisasi diunduh: $exportName'),
+              backgroundColor: SpaceColors.forestGreen,
+            ),
+          );
+        return;
+      }
+
       final exportedPath = await _storage.saveUserExportCopy(
         sourceImagePath: viz.afterImagePath,
         gardenRecordId: widget.record.id,
@@ -300,9 +526,6 @@ class _SolaspaceGardenBeforeAfterPageState
   }
 
   Widget _buildInitialGenerateCard() {
-    final beforeExists = widget.record.imagePath.isNotEmpty &&
-        File(widget.record.imagePath).existsSync();
-
     return GardenSectionCard(
       title: 'Foto Lokasi Asli (Sebelum)',
       subtitle:
@@ -316,16 +539,41 @@ class _SolaspaceGardenBeforeAfterPageState
             child: SizedBox(
               width: double.infinity,
               height: 220,
-              child: beforeExists
-                  ? Image.file(
-                      File(widget.record.imagePath),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _buildImageFallback('Foto sebelum'),
-                    )
-                  : _buildImageFallback('Foto sebelum tidak tersedia'),
+              child: CloudPhotoImage(
+                localPath:
+                    _customBeforePhoto?.localPath ?? widget.record.imagePath,
+                memoryBytes: _customBeforePhoto?.bytes,
+                cloudPhotoPath: _customBeforePhoto != null
+                    ? null
+                    : widget.record.cloudPhotoPath,
+                cacheModule: 'solaspace',
+                cacheRecordId: widget.record.id,
+                height: 220,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                placeholder: _buildImageFallback('Foto sebelum tidak tersedia'),
+              ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('garden_viz_pick_before_button'),
+            onPressed: _isGenerating
+                ? null
+                : () => _pickBeforePhoto(ImageSource.gallery),
+            icon: const Icon(Icons.photo_library_outlined, size: 17),
+            label: Text(
+              _customBeforePhoto != null
+                  ? 'Ganti Foto Sebelum'
+                  : 'Pilih / Ganti Foto Sebelum',
+              style: const TextStyle(fontSize: 12),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: SpaceColors.forestGreen,
+              side: const BorderSide(color: SpaceColors.forestGreen),
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -366,8 +614,9 @@ class _SolaspaceGardenBeforeAfterPageState
   }
 
   Widget _buildComparisonCard(GardenVisualizationRecord viz) {
-    final beforeFile = File(viz.beforeImagePath);
-    final afterFile = File(viz.afterImagePath);
+    final beforeCloud = (viz.cloudBeforePhotoPath?.isNotEmpty ?? false)
+        ? viz.cloudBeforePhotoPath
+        : widget.record.cloudPhotoPath;
 
     return GardenSectionCard(
       key: const Key('garden_viz_comparison_card'),
@@ -433,27 +682,27 @@ class _SolaspaceGardenBeforeAfterPageState
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  final beforeWidget = beforeFile.existsSync()
-                      ? Image.file(
-                          beforeFile,
-                          fit: BoxFit.cover,
-                          width: width,
-                          height: 260,
-                          errorBuilder: (_, _, _) =>
-                              _buildImageFallback('Foto sebelum'),
-                        )
-                      : _buildImageFallback('Foto sebelum');
+                  final beforeWidget = CloudPhotoImage(
+                    localPath: viz.beforeImagePath,
+                    cloudPhotoPath: beforeCloud,
+                    cacheModule: 'solaspace_viz_before',
+                    cacheRecordId: viz.id,
+                    width: width,
+                    height: 260,
+                    fit: BoxFit.cover,
+                    placeholder: _buildImageFallback('Foto sebelum'),
+                  );
 
-                  final afterWidget = afterFile.existsSync()
-                      ? Image.file(
-                          afterFile,
-                          fit: BoxFit.cover,
-                          width: width,
-                          height: 260,
-                          errorBuilder: (_, _, _) =>
-                              _buildImageFallback('Foto sesudah'),
-                        )
-                      : _buildImageFallback('Foto sesudah');
+                  final afterWidget = CloudPhotoImage(
+                    localPath: viz.afterImagePath,
+                    cloudPhotoPath: viz.cloudAfterPhotoPath,
+                    cacheModule: 'solaspace_viz_after',
+                    cacheRecordId: viz.id,
+                    width: width,
+                    height: 260,
+                    fit: BoxFit.cover,
+                    placeholder: _buildImageFallback('Foto sesudah'),
+                  );
 
                   if (_viewMode == _BeforeAfterViewMode.beforeOnly) {
                     return Stack(

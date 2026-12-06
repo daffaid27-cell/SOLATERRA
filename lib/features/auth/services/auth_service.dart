@@ -104,6 +104,10 @@ abstract class AuthGateway {
   AuthAccount? get currentAccount;
   Stream<AuthAccount?> get authStateChanges;
 
+  /// Mengambil akun terkini dan melengkapi `fullName` / `username` dari
+  /// `user_profiles` bila metadata sesi cold-start kosong atau belum lengkap.
+  Future<AuthAccount?> resolveCurrentAccount() async => currentAccount;
+
   Future<bool> isUsernameAvailable(String username);
 
   Future<AuthSignUpOutcome> signUp({
@@ -125,6 +129,8 @@ abstract class AuthGateway {
 
 /// Implementasi produksi menggunakan **Supabase Auth** (`supabase_flutter`).
 class SupabaseAuthGateway implements AuthGateway {
+  static AuthAccount? _cachedResolvedAccount;
+
   const SupabaseAuthGateway();
 
   SupabaseClient _requireClient() {
@@ -143,8 +149,21 @@ class SupabaseAuthGateway implements AuthGateway {
   @override
   AuthAccount? get currentAccount {
     final user = SupabaseConfig.clientOrNull?.auth.currentUser;
-    if (user == null) return null;
-    return _mapUser(user);
+    if (user == null) {
+      _cachedResolvedAccount = null;
+      return null;
+    }
+    final mapped = _mapUser(user);
+    final cached = _cachedResolvedAccount;
+    if (cached != null && cached.userId == user.id) {
+      return AuthAccount(
+        userId: user.id,
+        email: mapped.email.isNotEmpty ? mapped.email : cached.email,
+        fullName: mapped.fullName.isNotEmpty ? mapped.fullName : cached.fullName,
+        username: mapped.username.isNotEmpty ? mapped.username : cached.username,
+      );
+    }
+    return mapped;
   }
 
   @override
@@ -155,8 +174,69 @@ class SupabaseAuthGateway implements AuthGateway {
     }
     return client.auth.onAuthStateChange.map((event) {
       final user = event.session?.user;
-      return user == null ? null : _mapUser(user);
+      if (user == null) {
+        _cachedResolvedAccount = null;
+        return null;
+      }
+      final mapped = _mapUser(user);
+      final cached = _cachedResolvedAccount;
+      if (cached != null && cached.userId == user.id) {
+        return AuthAccount(
+          userId: user.id,
+          email: mapped.email.isNotEmpty ? mapped.email : cached.email,
+          fullName:
+              mapped.fullName.isNotEmpty ? mapped.fullName : cached.fullName,
+          username:
+              mapped.username.isNotEmpty ? mapped.username : cached.username,
+        );
+      }
+      return mapped;
     });
+  }
+
+  @override
+  Future<AuthAccount?> resolveCurrentAccount() async {
+    final client = SupabaseConfig.clientOrNull;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) {
+      _cachedResolvedAccount = null;
+      return null;
+    }
+    var account = _mapUser(user);
+    final cached = _cachedResolvedAccount;
+    if (cached != null && cached.userId == user.id) {
+      account = AuthAccount(
+        userId: user.id,
+        email: account.email.isNotEmpty ? account.email : cached.email,
+        fullName:
+            account.fullName.isNotEmpty ? account.fullName : cached.fullName,
+        username:
+            account.username.isNotEmpty ? account.username : cached.username,
+      );
+    }
+
+    try {
+      final row = await client
+          .from('user_profiles')
+          .select('full_name, username')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (row != null) {
+        final dbFullName = (row['full_name'] ?? '').toString().trim();
+        final dbUsername = (row['username'] ?? '').toString().trim();
+        account = AuthAccount(
+          userId: user.id,
+          email: account.email,
+          fullName: dbFullName.isNotEmpty ? dbFullName : account.fullName,
+          username: dbUsername.isNotEmpty ? dbUsername : account.username,
+        );
+      }
+    } catch (_) {
+      // Pertahankan metadata Auth / cache jika offline saat cold-start.
+    }
+
+    _cachedResolvedAccount = account;
+    return account;
   }
 
   AuthAccount _mapUser(User user) {
@@ -173,15 +253,26 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<bool> isUsernameAvailable(String username) async {
     final client = _requireClient();
     final clean = AuthValidators.normalizeUsername(username);
+    if (AuthValidators.validateUsername(clean) != null) {
+      return false;
+    }
     try {
       final result = await client.rpc(
         'is_username_available',
         params: {'p_username': clean},
       );
       return result == true;
-    } catch (_) {
-      // Bila RPC belum dijalankan di DB, biarkan constraint unique DB yang menjaga.
-      return true;
+    } on PostgrestException catch (e) {
+      final lower = e.message.toLowerCase();
+      if (e.code == 'PGRST202' ||
+          e.code == '42883' ||
+          lower.contains('could not find the function')) {
+        // Bila RPC belum dijalankan di DB, biarkan constraint unique DB yang menjaga.
+        return true;
+      }
+      throw AuthErrorClassifier.classify(e);
+    } catch (e) {
+      throw AuthErrorClassifier.classify(e);
     }
   }
 
@@ -223,6 +314,8 @@ class SupabaseAuthGateway implements AuthGateway {
       }
 
       if (response.session != null) {
+        var resolvedName = cleanName;
+        var resolvedUsername = cleanUsername;
         try {
           await client.from('user_profiles').upsert({
             'user_id': user.id,
@@ -231,16 +324,47 @@ class SupabaseAuthGateway implements AuthGateway {
             'email': cleanEmail,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           });
-        } catch (_) {
-          // Trigger DB handle_new_solaterra_user sudah membuat profil dasar.
+        } catch (profileError) {
+          // Verifikasi apakah trigger DB sudah membuat profil untuk UID ini.
+          Map<String, dynamic>? existingProfile;
+          try {
+            existingProfile = await client
+                .from('user_profiles')
+                .select('full_name, username')
+                .eq('user_id', user.id)
+                .maybeSingle();
+          } catch (_) {
+            existingProfile = null;
+          }
+          if (existingProfile == null) {
+            // Hindari sesi aktif tanpa baris user_profiles yang konsisten.
+            try {
+              await signOut();
+            } catch (_) {}
+            if (profileError is PostgrestException) {
+              throw AuthErrorClassifier.classify(profileError);
+            }
+            throw const SolaterraAuthException(
+              'Akun Auth terbuat, tetapi gagal menyimpan profil ke database. Silakan coba lagi.',
+              type: SolaterraAuthErrorType.configuration,
+            );
+          }
+          final dbFullName =
+              (existingProfile['full_name'] ?? '').toString().trim();
+          final dbUsername =
+              (existingProfile['username'] ?? '').toString().trim();
+          if (dbFullName.isNotEmpty) resolvedName = dbFullName;
+          if (dbUsername.isNotEmpty) resolvedUsername = dbUsername;
         }
+        final account = AuthAccount(
+          userId: user.id,
+          email: cleanEmail,
+          fullName: resolvedName,
+          username: resolvedUsername,
+        );
+        _cachedResolvedAccount = account;
         return AuthSignUpOutcome(
-          account: AuthAccount(
-            userId: user.id,
-            email: cleanEmail,
-            fullName: cleanName,
-            username: cleanUsername,
-          ),
+          account: account,
           requiresEmailVerification: false,
           message: 'Akun berhasil dibuat! Selamat datang di SOLATERRA.',
         );
@@ -283,16 +407,19 @@ class SupabaseAuthGateway implements AuthGateway {
             .eq('user_id', user.id)
             .maybeSingle();
         if (row != null) {
+          final dbFullName = (row['full_name'] ?? '').toString().trim();
+          final dbUsername = (row['username'] ?? '').toString().trim();
           account = AuthAccount(
             userId: user.id,
             email: user.email ?? email.trim().toLowerCase(),
-            fullName: (row['full_name'] ?? account.fullName).toString().trim(),
-            username: (row['username'] ?? account.username).toString().trim(),
+            fullName: dbFullName.isNotEmpty ? dbFullName : account.fullName,
+            username: dbUsername.isNotEmpty ? dbUsername : account.username,
           );
         }
       } catch (_) {
         // Gunakan metadata user bila query profil belum tersedia.
       }
+      _cachedResolvedAccount = account;
       return account;
     } on SolaterraAuthException {
       rethrow;
@@ -303,9 +430,20 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signOut() async {
+    _cachedResolvedAccount = null;
     final client = SupabaseConfig.clientOrNull;
     if (client == null) return;
-    await client.auth.signOut();
+    try {
+      await client.auth.signOut();
+    } catch (e) {
+      final classified = AuthErrorClassifier.classify(e);
+      if (classified.isNetworkError) {
+        // Logout offline aman: bersihkan sesi lokal tanpa memblokir pengguna.
+        await client.auth.signOut(scope: SignOutScope.local);
+        return;
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -353,6 +491,10 @@ class AuthErrorClassifier {
       return _classifyAuthException(error);
     }
 
+    if (error is PostgrestException) {
+      return _classifyPostgrestException(error);
+    }
+
     final lower = error.toString().toLowerCase();
     if (_looksLikeNetworkError(lower)) {
       return const SolaterraAuthException(
@@ -379,9 +521,15 @@ class AuthErrorClassifier {
     }
     if (lower.contains('invalid api key') ||
         lower.contains('no api key found') ||
-        lower.contains('apikey')) {
-      return const SolaterraAuthException(
-        'Konfigurasi kunci API Supabase tidak valid. Periksa SUPABASE_ANON_KEY pada build ini.',
+        lower.contains('apikey') ||
+        lower.contains('invalid jwt') ||
+        lower.contains('bad_jwt')) {
+      final isPublishable =
+          SupabaseConfig.isNewPublishableKey(SupabaseConfig.anonKey);
+      return SolaterraAuthException(
+        isPublishable
+            ? 'Konfigurasi SUPABASE_ANON_KEY menggunakan format sb_publishable_ yang ditolak oleh client Supabase (HTTP 400). Gunakan Legacy anon public JWT key (eyJ...).'
+            : 'Konfigurasi kunci API Supabase tidak valid. Periksa SUPABASE_ANON_KEY pada build ini.',
         type: SolaterraAuthErrorType.configuration,
       );
     }
@@ -441,6 +589,47 @@ class AuthErrorClassifier {
     }
     return SolaterraAuthException(
       raw.isEmpty ? 'Autentikasi gagal. Silakan coba lagi.' : raw,
+    );
+  }
+
+  static SolaterraAuthException _classifyPostgrestException(
+    PostgrestException e,
+  ) {
+    final raw = e.message.trim();
+    final lower = raw.toLowerCase();
+    if (_looksLikeNetworkError(lower)) {
+      return const SolaterraAuthException(
+        'Gagal terhubung ke server Supabase (koneksi/jaringan terputus). Periksa koneksi internet Anda.',
+        type: SolaterraAuthErrorType.network,
+      );
+    }
+    if (e.code == '23505' || lower.contains('duplicate key')) {
+      if (lower.contains('username')) {
+        return const SolaterraAuthException(
+          'Username sudah digunakan. Pilih username unik lainnya.',
+          type: SolaterraAuthErrorType.validation,
+        );
+      }
+      return const SolaterraAuthException(
+        'Data akun sudah terdaftar sebelumnya.',
+        type: SolaterraAuthErrorType.validation,
+      );
+    }
+    if (lower.contains('jwt') ||
+        lower.contains('api key') ||
+        lower.contains('apikey') ||
+        e.code == 'PGRST301') {
+      final isPublishable =
+          SupabaseConfig.isNewPublishableKey(SupabaseConfig.anonKey);
+      return SolaterraAuthException(
+        isPublishable
+            ? 'Konfigurasi SUPABASE_ANON_KEY menggunakan format sb_publishable_ yang ditolak oleh REST API Supabase (HTTP 400). Gunakan Legacy anon public JWT key (eyJ...).'
+            : 'Konfigurasi kunci API Supabase tidak valid. Periksa SUPABASE_ANON_KEY pada build ini.',
+        type: SolaterraAuthErrorType.configuration,
+      );
+    }
+    return SolaterraAuthException(
+      raw.isEmpty ? 'Gagal memproses data akun di Supabase.' : raw,
     );
   }
 

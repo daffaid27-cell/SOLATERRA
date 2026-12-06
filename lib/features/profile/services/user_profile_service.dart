@@ -6,25 +6,41 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/profile/models/user_profile.dart';
 
-/// Layanan penyimpanan persisten profil lokal SOLATERRA menggunakan SharedPreferences.
+/// Layanan penyimpanan persisten profil SOLATERRA (cache lokal + Supabase Cloud).
 class UserProfileService {
   static const String storageKey = 'solaterra_user_profile_v1';
 
-  const UserProfileService();
+  final CloudSyncService? syncService;
+
+  const UserProfileService({this.syncService});
+
+  CloudSyncService get _sync => syncService ?? CloudSyncService.instance;
+
+  Future<UserProfile> _readLocalProfile(SharedPreferences prefs) async {
+    final raw = prefs.getString(storageKey);
+    if (raw == null || raw.trim().isEmpty) {
+      return const UserProfile();
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is Map) {
+      return UserProfile.fromJson(Map<String, dynamic>.from(decoded));
+    }
+    return const UserProfile();
+  }
 
   Future<UserProfile> loadProfile() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(storageKey);
-      if (raw == null || raw.trim().isEmpty) {
-        return const UserProfile();
+      final local = await _readLocalProfile(prefs);
+      if (_sync.isCloudReady) {
+        final pulled = await _sync.pullProfileFromCloud();
+        if (pulled) {
+          return await _readLocalProfile(prefs);
+        }
       }
-      final decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        return UserProfile.fromJson(Map<String, dynamic>.from(decoded));
-      }
+      return local;
     } catch (_) {
-      // Fallback aman bila data lokal rusak.
+      // Fallback aman bila data lokal rusak atau jaringan terputus.
     }
     return const UserProfile();
   }
@@ -48,8 +64,17 @@ class UserProfileService {
     if (!ok) {
       throw Exception('Gagal menyimpan data profil ke penyimpanan lokal.');
     }
-    if (CloudSyncService.instance.isCloudReady) {
-      unawaited(CloudSyncService.instance.pushLocalChanges());
+    await _sync.notifyLocalChange(
+      localKey: storageKey,
+      pushImmediately: false,
+    );
+    if (_sync.isCloudReady) {
+      final report = await _sync.syncProfileNow();
+      if (report.success) {
+        try {
+          return await _readLocalProfile(prefs);
+        } catch (_) {}
+      }
     }
     return sanitized;
   }

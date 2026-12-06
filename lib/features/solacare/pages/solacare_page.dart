@@ -1,9 +1,14 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
+    if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
+import 'package:solaterra/features/cloud_sync/services/photo_size_guard.dart';
+import 'package:solaterra/features/cloud_sync/services/session_photo_memory_cache.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
 import 'package:solaterra/features/solacare/models/care_record.dart';
@@ -18,11 +23,22 @@ import 'package:solaterra/features/solaspace/models/space_crop_spec.dart';
 class SolacarePage extends StatefulWidget {
   final SpaceCropId? initialCropId;
   final String? linkedPlantName;
+  final CareStorageService? storageService;
+  final CareAiService? aiService;
+  final CloudSyncService? cloudSyncService;
+  final Future<XFile?> Function(ImageSource source)? imagePickerOverride;
+  final Future<CrossPlatformPickedPhoto?> Function(ImageSource source)?
+      onPickPhoto;
 
   const SolacarePage({
     super.key,
     this.initialCropId,
     this.linkedPlantName,
+    this.storageService,
+    this.aiService,
+    this.cloudSyncService,
+    this.imagePickerOverride,
+    this.onPickPhoto,
   });
 
   @override
@@ -46,8 +62,12 @@ class _SolacarePageState extends State<SolacarePage> {
   ];
 
   final ImagePicker _picker = ImagePicker();
-  final CareStorageService _storageService = CareStorageService();
-  final CareAiService _aiService = CareAiService();
+  late final CareStorageService _storageService =
+      widget.storageService ?? CareStorageService();
+  late final bool _ownsAiService = widget.aiService == null;
+  late final CareAiService _aiService = widget.aiService ?? CareAiService();
+  late final CloudSyncService _syncService =
+      widget.cloudSyncService ?? CloudSyncService.instance;
   late final CareAnalysisRunner _analysisRunner = CareAnalysisRunner(
     aiService: _aiService,
     storageService: _storageService,
@@ -56,7 +76,7 @@ class _SolacarePageState extends State<SolacarePage> {
   late String _selectedPlant =
       widget.initialCropId?.displayName ??
       SpaceCropId.cabaiMerahBesar.displayName;
-  XFile? _selectedImage;
+  CrossPlatformPickedPhoto? _selectedPhoto;
   List<CareRecord> _records = [];
   bool _isLoading = true;
   bool _isPicking = false;
@@ -85,7 +105,9 @@ class _SolacarePageState extends State<SolacarePage> {
 
   @override
   void dispose() {
-    _aiService.dispose();
+    if (_ownsAiService) {
+      _aiService.dispose();
+    }
     super.dispose();
   }
 
@@ -105,31 +127,63 @@ class _SolacarePageState extends State<SolacarePage> {
 
     setState(() => _isPicking = true);
     try {
-      final picked = await _picker.pickImage(
-        source: source,
-        imageQuality: 85,
-        maxWidth: 1600,
-      );
+      CrossPlatformPickedPhoto? pickedPhoto;
+      if (widget.onPickPhoto != null) {
+        pickedPhoto = await widget.onPickPhoto!(source);
+      } else {
+        final XFile? picked = widget.imagePickerOverride != null
+            ? await widget.imagePickerOverride!(source)
+            : await _picker.pickImage(
+                source: source,
+                imageQuality: 85,
+                maxWidth: 1600,
+              );
+        if (picked != null) {
+          final bytes = (!kIsWeb && picked.path.trim().isNotEmpty
+                  ? readLocalPhotoBytesIfExistsSync(picked.path)
+                  : null) ??
+              await picked.readAsBytes();
+          if (bytes.isEmpty) {
+            if (!mounted) return;
+            showCareSnackBar(
+              context,
+              'File foto tidak dapat dibaca atau kosong.',
+              isError: true,
+            );
+            return;
+          }
+          pickedPhoto = CrossPlatformPickedPhoto(
+            bytes: bytes,
+            fileName: picked.name.isNotEmpty ? picked.name : 'care_photo.jpg',
+            localPath: kIsWeb ? null : picked.path,
+          );
+        }
+      }
 
       if (!mounted) return;
 
-      if (picked == null) {
+      if (pickedPhoto == null) {
         showCareSnackBar(context, 'Pemilihan foto dibatalkan.');
         return;
       }
 
-      final exists = await File(picked.path).exists();
-      if (!mounted) return;
-      if (!exists) {
-        showCareSnackBar(
-          context,
-          'File foto tidak dapat diakses.',
-          isError: true,
-        );
+      try {
+        pickedPhoto = await PhotoSizeGuard.preparePicked(pickedPhoto);
+      } on PhotoTooLargeException catch (e) {
+        if (!mounted) return;
+        showCareSnackBar(context, e.message, isError: true);
         return;
       }
+      if (!mounted) return;
+      if (pickedPhoto.wasCompressed) {
+        showCareSnackBar(
+          context,
+          'Foto dikompres otomatis dari ${_mbText(pickedPhoto.originalSizeBytes ?? 0)} MB menjadi ${_mbText(pickedPhoto.bytes.length)} MB agar dapat dianalisis.',
+        );
+      }
 
-      setState(() => _selectedImage = picked);
+      final selected = pickedPhoto;
+      setState(() => _selectedPhoto = selected);
     } on PlatformException catch (e) {
       if (!mounted) return;
       showCareSnackBar(context, _mapPickerError(e, source), isError: true);
@@ -146,6 +200,8 @@ class _SolacarePageState extends State<SolacarePage> {
       }
     }
   }
+
+  String _mbText(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
   String _mapPickerError(PlatformException error, ImageSource source) {
     final code = error.code.toLowerCase();
@@ -164,8 +220,8 @@ class _SolacarePageState extends State<SolacarePage> {
   Future<void> _handleAnalyzePlant() async {
     if (_isBusy) return;
 
-    final picked = _selectedImage;
-    if (picked == null) {
+    final photo = _selectedPhoto;
+    if (photo == null) {
       showCareSnackBar(
         context,
         'Pilih atau ambil foto tanaman terlebih dahulu.',
@@ -177,15 +233,41 @@ class _SolacarePageState extends State<SolacarePage> {
     setState(() => _isAnalyzing = true);
     try {
       final CareRecord initialRecord;
+      String? cloudPhotoPath;
       try {
-        final permanentPath = await _storageService.saveImagePermanently(
-          picked.path,
+        final permanentPath = kIsWeb
+            ? ''
+            : photo.wasCompressed
+                ? await _storageService.saveImageBytesPermanently(
+                    photo.bytes,
+                    fileName: photo.fileName,
+                  )
+                : (photo.localPath?.trim().isNotEmpty ?? false)
+                    ? await _storageService.saveImagePermanently(
+                        photo.localPath!,
+                      )
+                    : '';
+        final recordId = DateTime.now().microsecondsSinceEpoch.toString();
+        await _syncService.cacheSessionPhotoBytes(
+          moduleName: 'solacare',
+          recordId: recordId,
+          bytes: photo.bytes,
+          fileName: photo.fileName,
         );
+        cloudPhotoPath = _syncService.isCloudReady
+            ? await _syncService.uploadModulePhotoBytes(
+                moduleName: 'solacare',
+                recordId: recordId,
+                bytes: photo.bytes,
+                fileName: photo.fileName,
+              )
+            : null;
 
         final draftRecord = CareRecord(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          id: recordId,
           plantType: _selectedPlant,
           imagePath: permanentPath,
+          cloudPhotoPath: cloudPhotoPath,
           createdAt: DateTime.now(),
           analysisStatus: 'Sedang Dianalisis',
         );
@@ -196,6 +278,11 @@ class _SolacarePageState extends State<SolacarePage> {
         setState(() => _records = savedRecords);
         initialRecord = draftRecord;
       } catch (_) {
+        if (cloudPhotoPath != null && cloudPhotoPath.isNotEmpty) {
+          await _syncService.rollbackFailedPhotoSave(
+            uploadedCloudPath: cloudPhotoPath,
+          );
+        }
         if (!mounted) return;
         showCareSnackBar(
           context,
@@ -206,10 +293,15 @@ class _SolacarePageState extends State<SolacarePage> {
       }
 
       try {
-        await _executeAnalysis(initialRecord, markPendingInStorage: false);
+        await _executeAnalysis(
+          initialRecord,
+          imageBytes: photo.bytes,
+          fileName: photo.fileName,
+          markPendingInStorage: false,
+        );
       } finally {
         if (mounted) {
-          setState(() => _selectedImage = null);
+          setState(() => _selectedPhoto = null);
         }
       }
     } finally {
@@ -234,10 +326,15 @@ class _SolacarePageState extends State<SolacarePage> {
 
   Future<void> _executeAnalysis(
     CareRecord targetRecord, {
+    Uint8List? imageBytes,
+    String fileName = 'plant.jpg',
     required bool markPendingInStorage,
   }) async {
     final outcome = await _analysisRunner.runOnExistingRecord(
       targetRecord,
+      imageBytes: imageBytes,
+      fileName: fileName,
+      cloudSyncService: _syncService,
       markPendingInStorage: markPendingInStorage,
       onPendingSaved: _syncUpdatedRecord,
     );
@@ -600,8 +697,8 @@ class _SolacarePageState extends State<SolacarePage> {
   }
 
   Widget _buildPreviewBox() {
-    final image = _selectedImage;
-    if (image == null) {
+    final photo = _selectedPhoto;
+    if (photo == null) {
       return Container(
         height: 200,
         decoration: BoxDecoration(
@@ -642,7 +739,11 @@ class _SolacarePageState extends State<SolacarePage> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: CareLocalImage(path: image.path, height: 220),
+          child: CareLocalImage(
+            path: photo.localPath ?? '',
+            memoryBytes: photo.bytes,
+            height: 220,
+          ),
         ),
         if (!_isAnalyzing)
           Positioned(
@@ -655,7 +756,7 @@ class _SolacarePageState extends State<SolacarePage> {
                 borderRadius: BorderRadius.circular(20),
                 onTap: _isBusy
                     ? null
-                    : () => setState(() => _selectedImage = null),
+                    : () => setState(() => _selectedPhoto = null),
                 child: const Padding(
                   padding: EdgeInsets.all(6),
                   child: Icon(Icons.close, color: Colors.white, size: 18),
@@ -755,7 +856,13 @@ class _SolacarePageState extends State<SolacarePage> {
               child: SizedBox(
                 width: 68,
                 height: 68,
-                child: CareLocalImage(path: record.imagePath, height: 68),
+                child: CareLocalImage(
+                  path: record.imagePath,
+                  cloudPhotoPath: record.cloudPhotoPath,
+                  cacheModule: 'solacare',
+                  cacheRecordId: record.id,
+                  height: 68,
+                ),
               ),
             ),
             const SizedBox(width: 13),

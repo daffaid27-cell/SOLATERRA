@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/solaspace/models/space_crop_spec.dart';
 
@@ -122,6 +123,7 @@ class CultivationContextService {
   Future<void> saveContext(CultivationContext context) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(storageKey, jsonEncode(context.toJson()));
+    await CloudSyncService.instance.notifyLocalChange(localKey: storageKey);
   }
 
   Future<CultivationContext> setActiveCrop(

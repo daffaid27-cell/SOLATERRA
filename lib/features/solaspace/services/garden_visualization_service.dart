@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solaspace/models/garden_plan_record.dart';
 import 'package:solaterra/features/solaspace/models/garden_planner_request.dart';
 import 'package:solaterra/features/solaspace/models/garden_visualization_models.dart';
@@ -43,10 +44,62 @@ class GardenVisualizationService {
     }
   }
 
-  /// Mengirim foto lokasi asli dari [record] beserta hasil rekomendasi kebunnya
-  /// ke backend `/garden-visualize` lalu mengembalikan bytes gambar hasil edit.
+  /// Mengirim foto lokasi asli dari [record] (baik dari [beforeImageBytes], path lokal non-Web,
+  /// maupun unduhan privat cloud) beserta rekomendasi kebunnya ke `/garden-visualize`.
   Future<GardenVisualizationResponse> generateBeforeAfterVisualization({
     required GardenPlanRecord record,
+    Uint8List? beforeImageBytes,
+    String fileName = 'before.jpg',
+    CloudSyncService? cloudSyncService,
+  }) async {
+    final result = record.result;
+    if (result == null) {
+      throw const GardenVisualizationException(
+        'Hasil analisis AI belum tersedia. Jalankan analisis lokasi terlebih dahulu.',
+      );
+    }
+
+    _validateEndpoint();
+
+    final sync = cloudSyncService ?? CloudSyncService.instance;
+    Uint8List? bytes = beforeImageBytes;
+    var resolvedName = fileName;
+
+    if (bytes == null || bytes.isEmpty) {
+      final cachedOrCloud = await sync.resolvePhotoBytes(
+        localPath: record.imagePath,
+        cloudPhotoPath: record.cloudPhotoPath,
+        cacheModule: 'solaspace',
+        cacheRecordId: record.id,
+      );
+      if (cachedOrCloud != null && cachedOrCloud.bytes.isNotEmpty) {
+        bytes = cachedOrCloud.bytes;
+        resolvedName = cachedOrCloud.fileName;
+      } else {
+        if (record.imagePath.trim().isEmpty &&
+            (record.cloudPhotoPath?.trim().isEmpty ?? true)) {
+          throw const GardenVisualizationException(
+            'Path foto lokasi asli tidak valid.',
+          );
+        }
+        throw const GardenVisualizationException(
+          'File foto lokasi asli tidak ditemukan di penyimpanan perangkat.',
+        );
+      }
+    }
+
+    return generateBeforeAfterVisualizationFromBytes(
+      record: record,
+      beforeBytes: bytes,
+      fileName: resolvedName.isNotEmpty ? resolvedName : record.imagePath,
+    );
+  }
+
+  /// Mengirim bytes foto lokasi asli langsung ke `/garden-visualize` (kompatibel Android, iOS, & Web).
+  Future<GardenVisualizationResponse> generateBeforeAfterVisualizationFromBytes({
+    required GardenPlanRecord record,
+    required Uint8List beforeBytes,
+    String fileName = 'before.jpg',
   }) async {
     final result = record.result;
     if (result == null) {
@@ -56,8 +109,14 @@ class GardenVisualizationService {
     }
 
     final uri = _validateEndpoint();
-    final imageFile = await _validateImageFile(record.imagePath);
-    final bytes = await _readImageBytes(imageFile);
+    if (beforeBytes.isEmpty) {
+      throw const GardenVisualizationException('File foto lokasi asli kosong.');
+    }
+    if (beforeBytes.length > GardenAiConfig.maxImageBytes) {
+      throw const GardenVisualizationException(
+        'Ukuran foto lokasi asli melebihi batas maksimal 4 MB.',
+      );
+    }
 
     final dimEst = record.effectiveDimensionEstimation;
     final String dimSummary;
@@ -80,8 +139,8 @@ class GardenVisualizationService {
                 'Area lokasi pada foto');
 
     final payload = jsonEncode({
-      'mimeType': _resolveMimeType(record.imagePath),
-      'imageBase64': base64Encode(bytes),
+      'mimeType': _resolveMimeType(fileName),
+      'imageBase64': base64Encode(beforeBytes),
       'locationType': locationForViz,
       'recommendedSystemName': result.recommendedSystem.name,
       'recommendedSystemCategory': result.recommendedSystem.category,
@@ -117,40 +176,6 @@ class GardenVisualizationService {
     return uri;
   }
 
-  Future<File> _validateImageFile(String imagePath) async {
-    if (imagePath.trim().isEmpty) {
-      throw const GardenVisualizationException(
-        'Path foto lokasi asli tidak valid.',
-      );
-    }
-    final file = File(imagePath);
-    if (!await file.exists()) {
-      throw const GardenVisualizationException(
-        'File foto lokasi asli tidak ditemukan di penyimpanan perangkat.',
-      );
-    }
-    final size = await file.length();
-    if (size <= 0) {
-      throw const GardenVisualizationException('File foto lokasi asli kosong.');
-    }
-    if (size > GardenAiConfig.maxImageBytes) {
-      throw const GardenVisualizationException(
-        'Ukuran foto lokasi asli melebihi batas maksimal 4 MB.',
-      );
-    }
-    return file;
-  }
-
-  Future<List<int>> _readImageBytes(File file) async {
-    try {
-      return await file.readAsBytes();
-    } on FileSystemException {
-      throw const GardenVisualizationException(
-        'Gagal membaca foto lokasi asli dari penyimpanan perangkat.',
-      );
-    }
-  }
-
   String _resolveMimeType(String imagePath) {
     final lower = imagePath.toLowerCase();
     if (lower.endsWith('.png')) return 'image/png';
@@ -177,14 +202,17 @@ class GardenVisualizationService {
       throw const GardenVisualizationException(
         'Waktu tunggu pembuatan visualisasi AI habis. Periksa koneksi internet dan coba lagi.',
       );
-    } on SocketException {
-      throw const GardenVisualizationException(
-        'Tidak dapat terhubung ke server visualisasi AI. Periksa koneksi atau alamat Worker.',
-      );
     } on http.ClientException {
       throw const GardenVisualizationException(
         'Gagal menghubungi layanan visualisasi AI.',
       );
+    } catch (e) {
+      if (e.toString().contains('SocketException')) {
+        throw const GardenVisualizationException(
+          'Tidak dapat terhubung ke server visualisasi AI. Periksa koneksi atau alamat Worker.',
+        );
+      }
+      rethrow;
     }
   }
 

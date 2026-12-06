@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 
 /// Penyimpanan lokal khusus SOLAFARM (`solafarm_state_v1`).
@@ -38,5 +39,6 @@ class SolaFarmStorageService {
   Future<void> saveState(SolaFarmState state) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(storageKey, jsonEncode(state.toJson()));
+    await CloudSyncService.instance.notifyLocalChange(localKey: storageKey);
   }
 }

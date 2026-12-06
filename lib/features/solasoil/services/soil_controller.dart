@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
 import 'package:solaterra/features/solasoil/data/soil_agronomy_rules.dart';
 import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
@@ -326,14 +327,40 @@ class SoilController extends ChangeNotifier {
       if (_isDisposed) return null;
 
       final now = DateTime.now();
+      final recordId = 'soil_photo_${now.microsecondsSinceEpoch}';
+      String? uploadedCloudPath;
+      if (bytes.isNotEmpty && CloudSyncService.instance.isCloudReady) {
+        try {
+          uploadedCloudPath =
+              await CloudSyncService.instance.uploadModulePhotoBytes(
+            moduleName: 'solasoil',
+            recordId: recordId,
+            bytes: bytes,
+            fileName: fileName,
+          );
+        } catch (_) {
+          // Tetap simpan hasil analisis & foto lokal meski upload cloud gagal.
+        }
+        if (_isDisposed) return null;
+      }
+
       final record = SoilAnalysisRecord.fromPhotoAnalysis(
-        id: 'soil_photo_${now.microsecondsSinceEpoch}',
+        id: recordId,
         analyzedAt: now,
         imagePath: storedPath,
         result: result,
-      );
+      ).copyWith(cloudPhotoPath: uploadedCloudPath);
 
-      _history = await _storageService.saveRecord(record);
+      try {
+        _history = await _storageService.saveRecord(record);
+      } catch (_) {
+        if (uploadedCloudPath != null && uploadedCloudPath.isNotEmpty) {
+          await CloudSyncService.instance.rollbackFailedPhotoSave(
+            uploadedCloudPath: uploadedCloudPath,
+          );
+        }
+        rethrow;
+      }
       if (_isDisposed) return null;
 
       _currentResult = record;

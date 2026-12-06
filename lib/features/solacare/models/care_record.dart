@@ -5,6 +5,7 @@ class CareRecord {
   final String id;
   final String plantType;
   final String imagePath;
+  final String? cloudPhotoPath;
   final DateTime createdAt;
   final String analysisStatus;
   final CareAnalysisResult? analysisResult;
@@ -14,6 +15,7 @@ class CareRecord {
     required this.id,
     required this.plantType,
     required this.imagePath,
+    this.cloudPhotoPath,
     required this.createdAt,
     required this.analysisStatus,
     this.analysisResult,
@@ -25,6 +27,8 @@ class CareRecord {
     String? id,
     String? plantType,
     String? imagePath,
+    String? cloudPhotoPath,
+    bool clearCloudPhotoPath = false,
     DateTime? createdAt,
     String? analysisStatus,
     CareAnalysisResult? analysisResult,
@@ -36,6 +40,9 @@ class CareRecord {
       id: id ?? this.id,
       plantType: plantType ?? this.plantType,
       imagePath: imagePath ?? this.imagePath,
+      cloudPhotoPath: clearCloudPhotoPath
+          ? null
+          : (cloudPhotoPath ?? this.cloudPhotoPath),
       createdAt: createdAt ?? this.createdAt,
       analysisStatus: analysisStatus ?? this.analysisStatus,
       analysisResult: clearAnalysisResult
@@ -53,6 +60,8 @@ class CareRecord {
       'id': id,
       'plantType': plantType,
       'imagePath': imagePath,
+      if (cloudPhotoPath != null && cloudPhotoPath!.isNotEmpty)
+        'cloudPhotoPath': cloudPhotoPath,
       'createdAt': createdAt.toIso8601String(),
       'analysisStatus': analysisStatus,
       'analysisResult': analysisResult?.toJson(),
@@ -68,11 +77,17 @@ class CareRecord {
     final rawDate = json['createdAt'] as String?;
     final rawAnalysis = json['analysisResult'];
     final rawError = json['errorMessage'];
+    final rawCloudPath = (json['cloudPhotoPath'] ?? json['photo_storage_path'])
+        ?.toString()
+        .trim();
 
     return CareRecord(
       id: (json['id'] ?? '').toString(),
       plantType: (json['plantType'] ?? 'Cabai').toString(),
       imagePath: (json['imagePath'] ?? '').toString(),
+      cloudPhotoPath: (rawCloudPath != null && rawCloudPath.isNotEmpty)
+          ? rawCloudPath
+          : null,
       createdAt: rawDate != null
           ? (DateTime.tryParse(rawDate) ?? DateTime.now())
           : DateTime.now(),

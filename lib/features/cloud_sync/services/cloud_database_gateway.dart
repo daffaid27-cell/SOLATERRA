@@ -29,6 +29,7 @@ abstract class CloudDatabaseGateway {
     required String userId,
     required String table,
     required String clientId,
+    String? planKind,
   });
 }
 
@@ -95,13 +96,18 @@ class SupabaseCloudDatabaseGateway implements CloudDatabaseGateway {
     required String userId,
     required String table,
     required String clientId,
+    String? planKind,
   }) async {
     final client = _client;
     if (client == null) return;
-    await client
+    var query = client
         .from(table)
         .delete()
         .eq('user_id', userId)
         .eq('client_id', clientId);
+    if (planKind != null && planKind.isNotEmpty) {
+      query = query.eq('plan_kind', planKind);
+    }
+    await query;
   }
 }
