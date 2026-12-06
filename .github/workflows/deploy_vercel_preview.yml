@@ -84,5 +84,5 @@ jobs:
       - name: Package prebuilt output for Vercel Preview
         run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
 
-           - name: Deploy build/web to Vercel Preview (NON-PRODUCTION)
+      - name: Deploy build/web to Vercel Preview (NON-PRODUCTION)
         run: vercel deploy --prebuilt --target=preview --token=${{ secrets.VERCEL_TOKEN }}
