@@ -1,3 +1,5 @@
+import { fetchGeminiWithNetworkRetry, sanitizeApiKey } from './gemini_fetch';
+
 export interface GardenWorkerEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -349,7 +351,7 @@ export async function handleGardenAnalyze(
   primaryModel: string,
   fallbackModel: string | null,
 ): Promise<Response> {
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? '';
+  const apiKey = sanitizeApiKey(env.GEMINI_API_KEY);
   if (apiKey.length === 0) {
     console.error(
       'SOLASPACE Garden Worker error: GEMINI_API_KEY secret belum diatur.',
@@ -904,6 +906,7 @@ async function callGardenGeminiWithFallback(
       (error.retryableWithFallback ||
         error.status === 404 ||
         error.status === 429 ||
+        error.status === 502 ||
         error.status === 503 ||
         error.status === 504);
     const remainingMs = totalDeadlineMs - Date.now();
@@ -993,17 +996,24 @@ async function callGardenGeminiOnce(
   let geminiResponse: Response | null = null;
   try {
     try {
-      geminiResponse = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+      geminiResponse = await fetchGeminiWithNetworkRetry(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(
+            buildGardenGeminiRequestBody(model, payload, options),
+          ),
+          signal: controller.signal,
         },
-        body: JSON.stringify(
-          buildGardenGeminiRequestBody(model, payload, options),
-        ),
-        signal: controller.signal,
-      });
+        {
+          clientSignal,
+          isTimedOut: () => timedOut,
+        },
+      );
     } catch (error) {
       if (clientSignal.aborted) {
         throw new GardenHttpError(
@@ -1021,10 +1031,13 @@ async function callGardenGeminiOnce(
         );
       }
       console.error(
-        `Garden Gemini fetch failed (${model}, ${modeLabel}):`,
+        `Garden Gemini fetch failed (${model}, ${modeLabel}) [category=network_failure, beforeHttpResponse=true]:`,
         sanitizeErrorMessage(summarizeError(error), apiKey),
       );
-      throw new GardenHttpError(502, 'Gagal menghubungi layanan Gemini Vision.');
+      throw new GardenHttpError(
+        502,
+        'Gagal menghubungi layanan Gemini Vision (network_failure).',
+      );
     }
 
     if (!geminiResponse.ok) {

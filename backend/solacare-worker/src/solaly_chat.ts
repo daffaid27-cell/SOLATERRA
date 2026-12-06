@@ -1,3 +1,5 @@
+import { fetchGeminiWithNetworkRetry, sanitizeApiKey } from './gemini_fetch';
+
 export interface SolalyWorkerEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -34,6 +36,12 @@ interface GeminiErrorInfo {
   code?: number;
   status?: string;
   message?: string;
+  statusText?: string;
+  server?: string | null;
+  cfRay?: string | null;
+  contentType?: string | null;
+  headerKeys?: string[];
+  rawSnippet?: string;
 }
 
 export const MAX_SOLALY_REQUEST_BYTES = 128 * 1024;
@@ -74,7 +82,7 @@ export async function handleSolalyChat(
   primaryModel: string,
   fallbackModel: string | null,
 ): Promise<Response> {
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? '';
+  const apiKey = sanitizeApiKey(env.GEMINI_API_KEY);
   if (apiKey.length === 0) {
     console.error('SOLALY Worker error: GEMINI_API_KEY secret belum diatur.');
     return jsonError(500, 'Konfigurasi server AI belum lengkap.');
@@ -370,7 +378,11 @@ async function callSolalyGeminiWithFallback(
   } catch (error) {
     const isFallbackEligible =
       error instanceof SolalyHttpError &&
-      (error.status === 503 || error.status === 504);
+      (error.status === 404 ||
+        error.status === 429 ||
+        error.status === 502 ||
+        error.status === 503 ||
+        error.status === 504);
     const remainingMs = totalDeadlineMs - Date.now();
     const shouldTryFallback =
       isFallbackEligible &&
@@ -431,15 +443,22 @@ async function callSolalyGeminiOnce(
   let geminiResponse: Response | null = null;
   try {
     try {
-      geminiResponse = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+      geminiResponse = await fetchGeminiWithNetworkRetry(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(buildGeminiRequestBody(parsed)),
+          signal: controller.signal,
         },
-        body: JSON.stringify(buildGeminiRequestBody(parsed)),
-        signal: controller.signal,
-      });
+        {
+          clientSignal,
+          isTimedOut: () => timedOut,
+        },
+      );
     } catch (error) {
       if (clientSignal.aborted) {
         throw new SolalyHttpError(
@@ -454,10 +473,13 @@ async function callSolalyGeminiOnce(
         );
       }
       console.error(
-        `SOLALY fetch failed (${model}):`,
+        `SOLALY fetch failed (${model}) [category=network_failure, beforeHttpResponse=true]:`,
         sanitizeErrorMessage(summarizeError(error), apiKey),
       );
-      throw new SolalyHttpError(502, 'Gagal menghubungi layanan AI SOLALY.');
+      throw new SolalyHttpError(
+        502,
+        'Gagal menghubungi layanan AI SOLALY (network_failure).',
+      );
     }
 
     if (!geminiResponse.ok) {
@@ -467,6 +489,18 @@ async function callSolalyGeminiOnce(
         timedOut,
         clientSignal,
       );
+      console.error('SOLALY Gemini upstream error:', {
+        model,
+        httpStatus: geminiResponse.status,
+        statusText: errorInfo.statusText ?? null,
+        server: errorInfo.server ?? null,
+        cfRay: errorInfo.cfRay ?? null,
+        contentType: errorInfo.contentType ?? null,
+        headerKeys: errorInfo.headerKeys ?? [],
+        upstreamStatus: errorInfo.status ?? null,
+        upstreamMessage: errorInfo.message ?? null,
+        rawSnippet: errorInfo.rawSnippet ?? null,
+      });
       throw mapGeminiHttpError(geminiResponse.status, errorInfo);
     }
 
@@ -567,36 +601,96 @@ async function readGeminiErrorInfo(
   timedOutFlag: boolean,
   clientSignal: AbortSignal,
 ): Promise<GeminiErrorInfo> {
+  const contentType = response.headers.get('content-type');
+  const statusText = response.statusText || undefined;
+  const server = response.headers.get('server');
+  const cfRay = response.headers.get('cf-ray');
+  const headerKeys = Array.from(response.headers.keys());
   let rawText = '';
   try {
     rawText = (
       await readResponseTextSafe(response, timedOutFlag, clientSignal)
     ).trim();
-  } catch {
-    return {};
+  } catch (readErr) {
+    return {
+      statusText,
+      server,
+      cfRay,
+      contentType,
+      headerKeys,
+      rawSnippet: sanitizeErrorMessage(
+        `[gagal membaca body: ${summarizeError(readErr)}]`,
+        apiKey,
+      ).slice(0, 1000),
+    };
   }
 
-  if (rawText.length === 0) return {};
+  if (rawText.length === 0) {
+    return {
+      statusText,
+      server,
+      cfRay,
+      contentType,
+      headerKeys,
+      rawSnippet: '[body kosong]',
+    };
+  }
+
+  const sanitizedRaw = sanitizeErrorMessage(rawText, apiKey).slice(0, 1000);
 
   try {
     const parsed: unknown = JSON.parse(rawText);
-    if (!isPlainObject(parsed) || !isPlainObject(parsed.error)) {
-      return { message: sanitizeErrorMessage(rawText, apiKey) };
+    const firstItem = Array.isArray(parsed) ? parsed[0] : parsed;
+    if (isPlainObject(firstItem) && isPlainObject(firstItem.error)) {
+      const errObj = firstItem.error;
+      return {
+        statusText,
+        server,
+        cfRay,
+        contentType,
+        headerKeys,
+        code: typeof errObj.code === 'number' ? errObj.code : undefined,
+        status:
+          typeof errObj.status === 'string'
+            ? sanitizeErrorMessage(errObj.status, apiKey)
+            : undefined,
+        message:
+          typeof errObj.message === 'string'
+            ? sanitizeErrorMessage(errObj.message, apiKey)
+            : undefined,
+        rawSnippet: sanitizedRaw,
+      };
     }
-    const errObj = parsed.error;
+    if (isPlainObject(firstItem) && typeof firstItem.message === 'string') {
+      return {
+        statusText,
+        server,
+        cfRay,
+        contentType,
+        headerKeys,
+        message: sanitizeErrorMessage(firstItem.message, apiKey),
+        rawSnippet: sanitizedRaw,
+      };
+    }
     return {
-      code: typeof errObj.code === 'number' ? errObj.code : undefined,
-      status:
-        typeof errObj.status === 'string'
-          ? sanitizeErrorMessage(errObj.status, apiKey)
-          : undefined,
-      message:
-        typeof errObj.message === 'string'
-          ? sanitizeErrorMessage(errObj.message, apiKey)
-          : undefined,
+      statusText,
+      server,
+      cfRay,
+      contentType,
+      headerKeys,
+      message: sanitizedRaw,
+      rawSnippet: sanitizedRaw,
     };
   } catch {
-    return { message: sanitizeErrorMessage(rawText, apiKey) };
+    return {
+      statusText,
+      server,
+      cfRay,
+      contentType,
+      headerKeys,
+      message: sanitizedRaw,
+      rawSnippet: sanitizedRaw,
+    };
   }
 }
 

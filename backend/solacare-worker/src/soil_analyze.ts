@@ -1,3 +1,5 @@
+import { fetchGeminiWithNetworkRetry, sanitizeApiKey } from './gemini_fetch';
+
 export interface SoilWorkerEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -107,7 +109,7 @@ export async function handleSoilAnalyze(
   primaryModel: string,
   fallbackModel: string | null,
 ): Promise<Response> {
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? '';
+  const apiKey = sanitizeApiKey(env.GEMINI_API_KEY);
   if (apiKey.length === 0) {
     console.error('SOLASOIL Worker error: GEMINI_API_KEY secret belum diatur.');
     return jsonError(500, 'Konfigurasi server AI belum lengkap.');
@@ -240,7 +242,11 @@ async function callGeminiWithFallback(
     const shouldFallback =
       hasFallback &&
       primaryErr instanceof SoilHttpError &&
-      (primaryErr.status === 503 || primaryErr.status === 504) &&
+      (primaryErr.status === 404 ||
+        primaryErr.status === 429 ||
+        primaryErr.status === 502 ||
+        primaryErr.status === 503 ||
+        primaryErr.status === 504) &&
       remainingMs >= MIN_FALLBACK_REMAINING_MS;
 
     if (!shouldFallback || !fallbackModel) {
@@ -310,15 +316,22 @@ async function callSingleGeminiModel(
 
   let response: Response;
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+    response = await fetchGeminiWithNetworkRetry(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
       },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
+      {
+        clientSignal,
+        isTimedOut: () => timedOut,
+      },
+    );
   } catch (err) {
     if (clientSignal.aborted) {
       throw new SoilHttpError(499, 'Permintaan analisis tanah dibatalkan.');

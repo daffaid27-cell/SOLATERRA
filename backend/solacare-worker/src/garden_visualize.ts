@@ -1,3 +1,5 @@
+import { fetchGeminiWithNetworkRetry, sanitizeApiKey } from './gemini_fetch';
+
 export interface GardenVisualizeWorkerEnv {
   GEMINI_API_KEY?: string;
   GEMINI_IMAGE_MODEL?: string;
@@ -115,7 +117,7 @@ export async function handleGardenVisualize(
   request: Request,
   env: GardenVisualizeWorkerEnv,
 ): Promise<Response> {
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? '';
+  const apiKey = sanitizeApiKey(env.GEMINI_API_KEY);
   if (apiKey.length === 0) {
     console.error(
       'SOLASPACE Visualize Worker error: GEMINI_API_KEY secret belum diatur.',
@@ -299,6 +301,7 @@ async function callGeminiImageEditWithFallback(
       (error.retryableWithFallback ||
         error.status === 404 ||
         error.status === 429 ||
+        error.status === 502 ||
         error.status === 503 ||
         error.status === 504);
     const remainingMs = totalDeadlineMs - Date.now();
@@ -364,15 +367,22 @@ async function callGeminiImageEditOnce(
   let response: Response | null = null;
   try {
     try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+      response = await fetchGeminiWithNetworkRetry(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(buildImageEditRequestBody(payload)),
+          signal: controller.signal,
         },
-        body: JSON.stringify(buildImageEditRequestBody(payload)),
-        signal: controller.signal,
-      });
+        {
+          clientSignal,
+          isTimedOut: () => timedOut,
+        },
+      );
     } catch (error) {
       if (clientSignal.aborted) {
         throw new VisualizeHttpError(

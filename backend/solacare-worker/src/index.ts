@@ -1,3 +1,4 @@
+import { fetchGeminiWithNetworkRetry, sanitizeApiKey } from './gemini_fetch';
 import { handleGardenAnalyze } from './garden_analyze';
 import { handleGardenVisualize } from './garden_visualize';
 import { handleSeedAnalyze } from './seed_analyze';
@@ -138,6 +139,7 @@ export default {
         service: 'solacare-worker',
         model: primaryModel,
         fallbackModel,
+        hasGeminiKey: Boolean(sanitizeApiKey(env.GEMINI_API_KEY)),
       });
     }
 
@@ -232,7 +234,7 @@ async function handleAnalyze(
   primaryModel: string,
   fallbackModel: string | null,
 ): Promise<Response> {
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? '';
+  const apiKey = sanitizeApiKey(env.GEMINI_API_KEY);
   if (apiKey.length === 0) {
     console.error('SOLACARE Worker error: GEMINI_API_KEY secret belum diatur.');
     return jsonError(500, 'Konfigurasi server AI belum lengkap.');
@@ -495,7 +497,11 @@ async function callGeminiWithFallback(
   } catch (error) {
     const isFallbackEligibleStatus =
       error instanceof HttpError &&
-      (error.status === 503 || error.status === 504);
+      (error.status === 404 ||
+        error.status === 429 ||
+        error.status === 502 ||
+        error.status === 503 ||
+        error.status === 504);
     const remainingMs = totalDeadlineMs - Date.now();
 
     const shouldTryFallback =
@@ -559,15 +565,22 @@ async function callGeminiVisionOnce(
   let geminiResponse: Response | null = null;
   try {
     try {
-      geminiResponse = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+      geminiResponse = await fetchGeminiWithNetworkRetry(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(buildGeminiRequestBody(model, payload)),
+          signal: controller.signal,
         },
-        body: JSON.stringify(buildGeminiRequestBody(model, payload)),
-        signal: controller.signal,
-      });
+        {
+          clientSignal,
+          isTimedOut: () => timedOut,
+        },
+      );
     } catch (error) {
       if (clientSignal.aborted) {
         throw new HttpError(499, 'Permintaan analisis dibatalkan oleh klien.');
@@ -582,10 +595,13 @@ async function callGeminiVisionOnce(
         );
       }
       console.error(
-        `Gemini fetch failed (${model}):`,
+        `Gemini fetch failed (${model}) [category=network_failure, beforeHttpResponse=true]:`,
         sanitizeErrorMessage(summarizeError(error), apiKey),
       );
-      throw new HttpError(502, 'Gagal menghubungi layanan Gemini Vision.');
+      throw new HttpError(
+        502,
+        'Gagal menghubungi layanan Gemini Vision (network_failure).',
+      );
     }
 
     if (!geminiResponse.ok) {

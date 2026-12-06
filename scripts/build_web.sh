@@ -34,22 +34,26 @@ if [[ -n "${SUPABASE_ANON_KEY:-}" ]]; then
   fi
 fi
 if [[ -n "${SOLATERRA_AI_BASE_URL:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SOLATERRA_AI_BASE_URL=${SOLATERRA_AI_BASE_URL}")
+  CLEAN_AI_BASE_URL="$(sanitize_env_value "${SOLATERRA_AI_BASE_URL}")"
+  CLEAN_AI_BASE_URL="${CLEAN_AI_BASE_URL%/}"
+  if [[ -n "${CLEAN_AI_BASE_URL}" ]]; then
+    DART_DEFINES+=("--dart-define=SOLATERRA_AI_BASE_URL=${CLEAN_AI_BASE_URL}")
+  fi
 fi
 if [[ -n "${SOLACARE_AI_ENDPOINT:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SOLACARE_AI_ENDPOINT=${SOLACARE_AI_ENDPOINT}")
+  DART_DEFINES+=("--dart-define=SOLACARE_AI_ENDPOINT=$(sanitize_env_value "${SOLACARE_AI_ENDPOINT}")")
 fi
 if [[ -n "${SOLALY_AI_ENDPOINT:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SOLALY_AI_ENDPOINT=${SOLALY_AI_ENDPOINT}")
+  DART_DEFINES+=("--dart-define=SOLALY_AI_ENDPOINT=$(sanitize_env_value "${SOLALY_AI_ENDPOINT}")")
 fi
 if [[ -n "${SOLASEED_AI_ENDPOINT:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SOLASEED_AI_ENDPOINT=${SOLASEED_AI_ENDPOINT}")
+  DART_DEFINES+=("--dart-define=SOLASEED_AI_ENDPOINT=$(sanitize_env_value "${SOLASEED_AI_ENDPOINT}")")
 fi
 if [[ -n "${SOLASOIL_AI_ENDPOINT:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SOLASOIL_AI_ENDPOINT=${SOLASOIL_AI_ENDPOINT}")
+  DART_DEFINES+=("--dart-define=SOLASOIL_AI_ENDPOINT=$(sanitize_env_value "${SOLASOIL_AI_ENDPOINT}")")
 fi
 if [[ -n "${SOLASPACE_AI_ENDPOINT:-}" ]]; then
-  DART_DEFINES+=("--dart-define=SOLASPACE_AI_ENDPOINT=${SOLASPACE_AI_ENDPOINT}")
+  DART_DEFINES+=("--dart-define=SOLASPACE_AI_ENDPOINT=$(sanitize_env_value "${SOLASPACE_AI_ENDPOINT}")")
 fi
 
 # Terima argumen tambahan (mis. --dart-define dari GitHub Actions) tanpa mencetak nilainya ke log.
