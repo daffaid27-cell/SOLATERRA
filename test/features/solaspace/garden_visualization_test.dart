@@ -321,21 +321,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final resultListScroll = find.descendant(
-        of: find.byType(ListView).first,
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
+      // Entry point visualisasi Before-After dinonaktifkan dari UI SOLASPACE.
+      expect(
         find.byKey(const Key('garden_result_create_visualization_button')),
-        220,
-        scrollable: resultListScroll,
+        findsNothing,
       );
-      await tester.ensureVisible(
-        find.byKey(const Key('garden_result_create_visualization_button')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const Key('garden_result_create_visualization_button')),
+
+      // Uji halaman SolaspaceGardenBeforeAfterPage secara langsung untuk memastikan
+      // komponen & layanan penyimpanan tetap teruji tanpa entry point UI di hasil.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SolaspaceGardenBeforeAfterPage(
+            record: record,
+            visualizationService: vizService,
+            storageService: storage,
+          ),
+        ),
       );
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 60)),
@@ -411,11 +412,16 @@ void main() {
         findsOneWidget,
       );
 
-      // Kembali lalu buka lagi -> harus otomatis memuat hasil tersimpan!
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const Key('garden_result_create_visualization_button')),
+      // Muat ulang halaman Before-After -> harus otomatis memuat hasil tersimpan!
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SolaspaceGardenBeforeAfterPage(
+            key: const ValueKey('reopened_viz'),
+            record: record,
+            visualizationService: vizService,
+            storageService: storage,
+          ),
+        ),
       );
       for (var i = 0; i < 20; i++) {
         await tester.runAsync(

@@ -13,6 +13,7 @@ class HomeModuleShortcut {
   final IconData icon;
   final String? assetPath;
   final Color color;
+  final Color? pastelBackground;
   final VoidCallback onTap;
   final int? stepNumber;
   final CultivationStageStatus? status;
@@ -24,6 +25,7 @@ class HomeModuleShortcut {
     required this.icon,
     this.assetPath,
     required this.color,
+    this.pastelBackground,
     required this.onTap,
     this.stepNumber,
     this.status,
@@ -53,86 +55,96 @@ class HomeQuickAccessSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <List<HomeModuleShortcut>>[];
-    for (var i = 0; i < shortcuts.length; i += 3) {
-      final end = (i + 3) > shortcuts.length ? shortcuts.length : i + 3;
-      rows.add(shortcuts.sublist(i, end));
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 330 ? 4 : 3;
+        final rows = <List<HomeModuleShortcut>>[];
+        for (var i = 0; i < shortcuts.length; i += columns) {
+          final end = (i + columns) > shortcuts.length
+              ? shortcuts.length
+              : i + columns;
+          rows.add(shortcuts.sublist(i, end));
+        }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Akses Cepat Budidaya',
-                    style: TextStyle(
-                      color: InsightUiTokens.forestGreen,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Akses Cepat Budidaya',
+                        style: TextStyle(
+                          color: InsightUiTokens.forestGreen,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Pilih modul budidaya pintar SOLATERRA',
+                        style: TextStyle(color: Colors.black54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onOpenCultivationTab != null)
+                  TextButton(
+                    key: const Key('home_open_cultivation_tab'),
+                    onPressed: onOpenCultivationTab,
+                    style: TextButton.styleFrom(
+                      foregroundColor: InsightUiTokens.forestGreen,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Semua Modul',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Urutan proses dari persiapan lahan hingga panen',
-                    style: TextStyle(color: Colors.black54, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-            if (onOpenCultivationTab != null)
-              TextButton(
-                key: const Key('home_open_cultivation_tab'),
-                onPressed: onOpenCultivationTab,
-                style: TextButton.styleFrom(
-                  foregroundColor: InsightUiTokens.forestGreen,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Semua Modul',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-          ],
-        ),
-        if (nextStage != null && onOpenNextStage != null) ...[
-          const SizedBox(height: 10),
-          _NextStageQuickBanner(
-            stage: nextStage!,
-            completedCount: completedStageCount,
-            totalCount: totalStageCount,
-            onTap: onOpenNextStage!,
-          ),
-        ],
-        const SizedBox(height: 10),
-        for (var r = 0; r < rows.length; r++) ...[
-          if (r > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var c = 0; c < 3; c++) ...[
-                  if (c > 0) const SizedBox(width: 10),
-                  Expanded(
-                    child: c < rows[r].length
-                        ? _ShortcutTile(shortcut: rows[r][c])
-                        : const SizedBox.shrink(),
-                  ),
-                ],
               ],
             ),
-          ),
-        ],
-      ],
+            if (nextStage != null && onOpenNextStage != null) ...[
+              const SizedBox(height: 10),
+              _NextStageQuickBanner(
+                stage: nextStage!,
+                completedCount: completedStageCount,
+                totalCount: totalStageCount,
+                onTap: onOpenNextStage!,
+              ),
+            ],
+            const SizedBox(height: 12),
+            for (var r = 0; r < rows.length; r++) ...[
+              if (r > 0) const SizedBox(height: 10),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < columns; c++) ...[
+                      if (c > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: c < rows[r].length
+                            ? _ShortcutTile(shortcut: rows[r][c])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -272,21 +284,24 @@ class _ShortcutTile extends StatelessWidget {
     final statusColor = shortcut.status?.badgeColor;
     final isDone = shortcut.status == CultivationStageStatus.completed;
 
+    final tileBg =
+        shortcut.pastelBackground ?? shortcut.color.withValues(alpha: 0.08);
+
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: tileBg,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         key: shortcut.tileKey,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: shortcut.onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: shortcut.status == CultivationStageStatus.needsAttention
-                  ? const Color(0xFFC62828).withValues(alpha: 0.32)
-                  : InsightUiTokens.forestGreen.withValues(alpha: 0.10),
+                  ? const Color(0xFFC62828).withValues(alpha: 0.35)
+                  : shortcut.color.withValues(alpha: 0.16),
             ),
           ),
           child: Column(

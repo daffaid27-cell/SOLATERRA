@@ -315,6 +315,7 @@ async function callSingleGeminiModel(
   };
 
   let response: Response;
+  let rawBody: string;
   try {
     response = await fetchGeminiWithNetworkRetry(
       endpoint,
@@ -332,6 +333,7 @@ async function callSingleGeminiModel(
         isTimedOut: () => timedOut,
       },
     );
+    rawBody = await response.text();
   } catch (err) {
     if (clientSignal.aborted) {
       throw new SoilHttpError(499, 'Permintaan analisis tanah dibatalkan.');
@@ -353,16 +355,15 @@ async function callSingleGeminiModel(
     clientSignal.removeEventListener('abort', onClientAbort);
   }
 
-  const rawBody = await response.text();
   if (!response.ok) {
     const info = extractGeminiErrorInfo(rawBody);
     const mappedStatus =
       response.status === 429
         ? 429
+        : response.status === 400
+        ? 400
         : response.status >= 500
         ? 503
-        : response.status === 401 || response.status === 403
-        ? 502
         : 502;
     const message =
       response.status === 429
@@ -615,19 +616,23 @@ async function readRequestTextWithLimit(
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      total += value.byteLength;
-      if (total > maxBytes) {
-        throw new SoilHttpError(
-          413,
-          'Ukuran permintaan melebihi batas 6 MB. Kompres foto tanah terlebih dahulu.',
-        );
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          throw new SoilHttpError(
+            413,
+            'Ukuran permintaan melebihi batas 6 MB. Kompres foto tanah terlebih dahulu.',
+          );
+        }
+        chunks.push(value);
       }
-      chunks.push(value);
     }
+  } finally {
+    reader.releaseLock();
   }
   const merged = new Uint8Array(total);
   let offset = 0;

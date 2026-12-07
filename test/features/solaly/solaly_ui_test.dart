@@ -298,6 +298,8 @@ void main() {
       expect(find.byKey(const Key('home_solaly_fab')), findsOneWidget);
       expect(find.text('SOLALY'), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('home_solaly_fab')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('home_solaly_fab')));
       await tester.pumpAndSettle();
 

@@ -16,7 +16,6 @@ import 'package:solaterra/features/solaspace/models/space_plan_record.dart';
 import 'package:solaterra/features/solaspace/models/space_site_condition.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_ai_garden_page.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_ai_garden_result_page.dart';
-import 'package:solaterra/features/solaspace/pages/solaspace_garden_before_after_page.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_plan_form_page.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_result_page.dart';
 import 'package:solaterra/features/solaspace/services/garden_ai_service.dart';
@@ -305,24 +304,11 @@ void main() {
         findsOneWidget,
       );
 
-      final resultScrollable = find.descendant(
-        of: find.byType(ListView).first,
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
+      // Entry point visualisasi Before-After dinonaktifkan dari UI hasil SOLASPACE.
+      expect(
         find.byKey(const Key('garden_result_create_visualization_button')),
-        220,
-        scrollable: resultScrollable,
+        findsNothing,
       );
-      await tester.ensureVisible(
-        find.byKey(const Key('garden_result_create_visualization_button')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const Key('garden_result_create_visualization_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(SolaspaceGardenBeforeAfterPage), findsOneWidget);
     });
 
     testWidgets(

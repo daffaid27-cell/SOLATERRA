@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/constants/solaterra_assets.dart';
 import 'package:solaterra/features/solaclimate/models/climate_history.dart';
 import 'package:solaterra/features/solainsight/widgets/insight_ui_tokens.dart';
 
@@ -26,13 +27,24 @@ class HomeWeatherSummaryCard extends StatelessWidget {
     return Container(
       key: const Key('home_weather_card'),
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: InsightUiTokens.forestGreen.withValues(alpha: 0.12),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF1F8FF), Color(0xFFFFFCF5)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFF3B8EDC).withValues(alpha: 0.18),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1B4D2E).withValues(alpha: 0.045),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: entry == null ? _buildEmptyState() : _buildWeatherContent(entry),
     );
@@ -45,16 +57,28 @@ class HomeWeatherSummaryCard extends StatelessWidget {
         Row(
           children: [
             Container(
-              height: 40,
-              width: 40,
+              height: 46,
+              width: 46,
               decoration: BoxDecoration(
-                color: InsightUiTokens.slateBlue.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-              child: const Icon(
-                Icons.cloud_outlined,
-                color: InsightUiTokens.slateBlue,
-                size: 22,
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                SolaterraAssets.featureSolaclimate,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.cloud_outlined,
+                  color: InsightUiTokens.slateBlue,
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -125,16 +149,28 @@ class HomeWeatherSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                height: 44,
-                width: 44,
+                height: 48,
+                width: 48,
                 decoration: BoxDecoration(
-                  color: InsightUiTokens.slateBlue.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(13),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: const Icon(
-                  Icons.cloud_done_outlined,
-                  color: InsightUiTokens.slateBlue,
-                  size: 24,
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  SolaterraAssets.featureSolaclimate,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.cloud_done_outlined,
+                    color: InsightUiTokens.slateBlue,
+                    size: 24,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -187,6 +223,10 @@ class HomeWeatherSummaryCard extends StatelessWidget {
               _WeatherPill(
                 icon: Icons.water_drop_outlined,
                 label: 'Kelembapan ${entry.humidityPercent}%',
+              ),
+              _WeatherPill(
+                icon: Icons.air_rounded,
+                label: 'Angin ${entry.windSpeedKmh.toStringAsFixed(1)} km/j',
               ),
               _WeatherPill(
                 icon: Icons.schedule_rounded,

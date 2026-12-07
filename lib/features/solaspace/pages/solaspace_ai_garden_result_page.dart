@@ -17,7 +17,6 @@ import 'package:solaterra/features/solaspace/models/garden_equipment_models.dart
 import 'package:solaterra/features/solaspace/models/garden_plan_record.dart';
 import 'package:solaterra/features/solaspace/models/garden_planner_request.dart';
 import 'package:solaterra/features/solaspace/models/garden_water_models.dart';
-import 'package:solaterra/features/solaspace/pages/solaspace_garden_before_after_page.dart';
 import 'package:solaterra/features/solaspace/services/garden_analysis_runner.dart';
 import 'package:solaterra/features/solaspace/services/garden_storage_service.dart';
 import 'package:solaterra/features/solaspace/services/garden_visualization_service.dart';
@@ -358,39 +357,6 @@ class _SolaspaceAiGardenResultPageState
           _buildLocationOverviewCard(result),
           const SizedBox(height: 14),
           _buildRecommendedSystemCard(result),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              key: const Key('garden_result_create_visualization_button'),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SolaspaceGardenBeforeAfterPage(
-                      record: _record,
-                      visualizationService: widget.visualizationService,
-                      storageService: widget.visualizationStorageService,
-                      cloudSyncService: widget.cloudSyncService,
-                    ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: SpaceColors.potatoGold,
-                foregroundColor: SpaceColors.forestGreen,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              icon: const Icon(Icons.compare_rounded, size: 20),
-              label: const Text(
-                'Buat Visualisasi Kebun',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-              ),
-            ),
-          ),
           if (_record.analysisStatus == GardenAnalysisStatus.completed) ...[
             const SizedBox(height: 10),
             SizedBox(

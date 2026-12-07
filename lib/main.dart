@@ -10,6 +10,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:solaterra/core/constants/solaterra_assets.dart';
 import 'package:solaterra/core/theme/solaterra_design_system.dart';
+import 'package:solaterra/features/home/widgets/home_redesign_widgets.dart';
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/auth/pages/auth_gate.dart';
 import 'package:solaterra/features/auth/services/auth_service.dart';
@@ -20,7 +21,6 @@ import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalo
 import 'package:solaterra/features/cultivation_flow/pages/cultivation_flow_page.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_flow_evaluator.dart';
-import 'package:solaterra/features/cultivation_flow/widgets/crop_photo_widget.dart';
 import 'package:solaterra/features/plants/pages/plant_detail_page.dart';
 import 'package:solaterra/features/plants/pages/plants_catalog_page.dart';
 import 'package:solaterra/features/profile/pages/profile_page.dart';
@@ -239,19 +239,10 @@ class _HomePageState extends State<HomePage> {
   final CultivationFlowEvaluator _flowEvaluator =
       const CultivationFlowEvaluator();
   final TextEditingController _searchController = TextEditingController();
+  final PageController _heroController = PageController();
   CultivationContext _activeContext = const CultivationContext();
   String _searchQuery = '';
-  String _selectedCategory = 'Semua';
-
-  static const List<String> _discoverCategories = [
-    'Semua',
-    'Cabai',
-    'Tomat',
-    'Terong',
-    'Kentang',
-    'Paprika',
-    'Tips Budidaya',
-  ];
+  int _heroIndex = 0;
 
   @override
   void initState() {
@@ -274,6 +265,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _heroController.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
@@ -301,7 +293,9 @@ class _HomePageState extends State<HomePage> {
           stagePageBuilder: buildSolaterraStagePage,
         ),
       ),
-    );
+    ).then((_) {
+      if (mounted) _controller.refresh();
+    });
   }
 
   Key _shortcutKeyForStage(CultivationStageId stage) {
@@ -323,12 +317,35 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Color _pastelForStage(CultivationStageId stage) {
+    switch (stage) {
+      case CultivationStageId.solaspace:
+        return const Color(0xFFECF7EF);
+      case CultivationStageId.solacare:
+        return const Color(0xFFFDEEEF);
+      case CultivationStageId.solaseed:
+        return const Color(0xFFF3EEFA);
+      case CultivationStageId.solasoil:
+        return const Color(0xFFF8F1E7);
+      case CultivationStageId.solaclimate:
+        return const Color(0xFFEDF5FE);
+      case CultivationStageId.solagrow:
+        return const Color(0xFFF1F8E9);
+      case CultivationStageId.solaharvest:
+        return const Color(0xFFFEF6E6);
+    }
+  }
+
+  void _openInsightModule() {
+    if (widget.onOpenInsightTab != null) {
+      widget.onOpenInsightTab!();
+      return;
+    }
+    _openModuleAndRefresh(SolainsightPage(controller: _controller));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final featuredCrops = SolaterraCropCatalog.all.take(3).toList(
-      growable: false,
-    );
-
     final displayName = widget.authAccount?.displayName.trim() ?? '';
     final hour = DateTime.now().hour;
     final greetingPrefix = hour < 11
@@ -342,32 +359,35 @@ class _HomePageState extends State<HomePage> {
         ? '$greetingPrefix, $displayName!'
         : '$greetingPrefix, Petani!';
 
+    final allFiveCrops = <SolaterraCropProfile>[
+      SolaterraCropCatalog.all.firstWhere(
+        (c) => c.displayName == 'Cabai Merah Besar',
+      ),
+      SolaterraCropCatalog.all.firstWhere(
+        (c) => c.displayName == 'Tomat Indeterminate',
+      ),
+      SolaterraCropCatalog.all.firstWhere(
+        (c) => c.displayName == 'Terong Ungu',
+      ),
+      SolaterraCropCatalog.all.firstWhere(
+        (c) => c.displayName == 'Kentang Konsumsi',
+      ),
+      SolaterraCropCatalog.all.firstWhere(
+        (c) => c.displayName == 'Paprika',
+      ),
+    ];
+
+    final normalizedQuery = _searchQuery.trim().toLowerCase();
+    final featuredCrops = normalizedQuery.isEmpty
+        ? allFiveCrops
+        : allFiveCrops.where((crop) {
+            return crop.displayName.toLowerCase().contains(normalizedQuery) ||
+                crop.scientificName.toLowerCase().contains(normalizedQuery) ||
+                crop.tagline.toLowerCase().contains(normalizedQuery);
+          }).toList(growable: false);
+
     return Scaffold(
       backgroundColor: SolaterraColors.white,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 72),
-        child: FloatingActionButton.extended(
-          key: const Key('home_solaly_fab'),
-          backgroundColor: SolaterraColors.forestGreen,
-          foregroundColor: SolaterraColors.white,
-          elevation: 2,
-          onPressed: () => _openModuleAndRefresh(const SolalyPage()),
-          icon: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              SolaterraAssets.featureSolaly,
-              width: 26,
-              height: 26,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(Icons.auto_awesome_rounded),
-            ),
-          ),
-          label: const Text(
-            'SOLALY',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-      ),
       body: SafeArea(
         child: AnimatedBuilder(
           animation: _controller,
@@ -377,23 +397,61 @@ class _HomePageState extends State<HomePage> {
               snapshot: snapshot,
               context: _activeContext,
             );
-            final shortcuts = flow.stages
-                .map(
-                  (stage) => HomeModuleShortcut(
+
+            // 7 Modul Akses Cepat Budidaya (tanpa SOLAHARVEST;
+            // rekap hasil & panen terintegrasi di SOLAINSIGHT).
+            const orderedStages = <CultivationStageId>[
+              CultivationStageId.solaspace,
+              CultivationStageId.solacare,
+              CultivationStageId.solaseed,
+              CultivationStageId.solasoil,
+              CultivationStageId.solaclimate,
+              CultivationStageId.solagrow,
+            ];
+
+            final allShortcuts = <HomeModuleShortcut>[
+              for (final stageId in orderedStages)
+                () {
+                  final stage = flow.stages.firstWhere((s) => s.id == stageId);
+                  return HomeModuleShortcut(
                     tileKey: _shortcutKeyForStage(stage.id),
                     label: stage.id.moduleName,
                     caption: stage.id.shortTitle,
                     icon: stage.id.icon,
                     assetPath: SolaterraAssets.forStage(stage.id),
                     color: stage.id.color,
-                    stepNumber: stage.id.stepNumber,
+                    pastelBackground: _pastelForStage(stage.id),
                     status: stage.status,
                     onTap: () => _openModuleAndRefresh(
                       buildSolaterraStagePage(stage.id),
                     ),
-                  ),
-                )
-                .toList(growable: false);
+                  );
+                }(),
+              HomeModuleShortcut(
+                tileKey: const Key('home_shortcut_solainsight'),
+                label: 'SOLAINSIGHT',
+                caption: 'Analisis & Panen',
+                icon: Icons.insights_rounded,
+                assetPath: SolaterraAssets.featureSolainsight,
+                color: SolaterraColors.goldenYellow,
+                pastelBackground: const Color(0xFFFEF6E6),
+                onTap: _openInsightModule,
+              ),
+            ];
+
+            final shortcuts = normalizedQuery.isEmpty
+                ? allShortcuts
+                : allShortcuts.where((item) {
+                    return item.label.toLowerCase().contains(normalizedQuery) ||
+                        item.caption.toLowerCase().contains(normalizedQuery);
+                  }).toList(growable: false);
+
+            final effectiveNextStage =
+                flow.nextRecommendedStage.id == CultivationStageId.solaharvest
+                    ? flow.stages.firstWhere(
+                        (s) => s.id == CultivationStageId.solagrow,
+                      )
+                    : flow.nextRecommendedStage;
 
             return RefreshIndicator(
               color: SolaterraColors.forestGreen,
@@ -401,759 +459,284 @@ class _HomePageState extends State<HomePage> {
               child: SingleChildScrollView(
                 key: const Key('home_scroll_view'),
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 124),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                  // A. COMPACT HEADER
-                  Row(
-                    children: [
-                      const SolaterraOfficialLogo(height: 34),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 124),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 1. HEADER BERANDA
+                        Row(
                           children: [
-                            Text(
-                              greetingText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: SolaterraTheme.cardTitle(
-                                size: 14.5,
-                                color: SolaterraColors.charcoal,
-                              ),
-                            ),
-                            Text(
-                              'SOLATERRA',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: SolaterraTheme.caption(
-                                size: 10.5,
-                                color: SolaterraColors.forestGreen,
-                              ).copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('home_refresh_button'),
-                        tooltip: 'Muat Ulang Beranda',
-                        onPressed: _controller.isLoading
-                            ? null
-                            : _controller.refresh,
-                        icon: _controller.isLoading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: SolaterraColors.forestGreen,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.refresh_rounded,
-                                color: SolaterraColors.charcoal,
-                                size: 21,
-                              ),
-                      ),
-                      IconButton(
-                        tooltip: 'Notifikasi',
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Belum ada notifikasi baru.'),
-                            ),
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.notifications_none_rounded,
-                          color: SolaterraColors.charcoal,
-                          size: 21,
-                        ),
-                      ),
-                      InkWell(
-                        key: const Key('home_profile_avatar_button'),
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: widget.onOpenProfileTab,
-                        child: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: SolaterraColors.warmCream,
-                          child: Text(
-                            displayName.isNotEmpty
-                                ? displayName.characters.first.toUpperCase()
-                                : 'P',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: SolaterraColors.forestGreen,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // B. SEARCH SECTION (Pinterest-inspired pill search)
-                  TextField(
-                    key: const Key('home_search_field'),
-                    controller: _searchController,
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                    style: SolaterraTheme.body(size: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Cari inspirasi atau informasi tanaman...',
-                      hintStyle: SolaterraTheme.caption(size: 12.5),
-                      prefixIcon: const Icon(
-                        Icons.search_rounded,
-                        color: SolaterraColors.mutedGray,
-                        size: 20,
-                      ),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: SolaterraColors.mutedGray,
-                              ),
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: SolaterraColors.warmCream.withValues(
-                        alpha: 0.75,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 11,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: const BorderSide(
-                          color: SolaterraColors.forestGreen,
-                          width: 1.3,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // C. CATEGORY NAVIGATION (Horizontal scrollable chips)
-                  SizedBox(
-                    height: 36,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _discoverCategories.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final cat = _discoverCategories[index];
-                        final selected = _selectedCategory == cat;
-                        return ChoiceChip(
-                          key: Key('home_category_chip_$cat'),
-                          label: Text(cat),
-                          selected: selected,
-                          showCheckmark: false,
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
-                          selectedColor: SolaterraColors.forestGreen,
-                          backgroundColor: SolaterraColors.warmCream,
-                          side: BorderSide.none,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 0,
-                          ),
-                          labelStyle: TextStyle(
-                            fontFamily: SolaterraTheme.fontFamily,
-                            fontSize: 12,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                            color: selected
-                                ? SolaterraColors.white
-                                : SolaterraColors.charcoal,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // D. FEATURED CONTENT (Editorial Photo Card, bukan box dashboard)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: InkWell(
-                      onTap: () => _openModuleAndRefresh(
-                        buildSolaterraStagePage(flow.nextRecommendedStage.id),
-                      ),
-                      child: SizedBox(
-                        height: 184,
-                        width: double.infinity,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.asset(
-                              'assets/images/crops/cabai_merah_besar.jpg',
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Container(
-                                color: SolaterraColors.warmCream,
-                              ),
-                            ),
-                            Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.08),
-                                    Colors.black.withValues(alpha: 0.74),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(18),
+                            const SolaterraOfficialLogo(height: 38),
+                            const SizedBox(width: 10),
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: SolaterraColors.white.withValues(
-                                        alpha: 0.90,
-                                      ),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: const Text(
-                                      'PILIHAN HARI INI',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: SolaterraColors.forestGreen,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
                                   Text(
-                                    'Grow Smarter with SOLATERRA',
+                                    'SOLATERRA',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: SolaterraTheme.heading(
-                                      size: 18.5,
-                                      color: SolaterraColors.white,
+                                      size: 18,
+                                      color: SolaterraColors.forestGreen,
+                                    ).copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.4,
                                     ),
                                   ),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Kelola budidaya tanamanmu dengan lebih mudah dan cerdas.',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: SolaterraTheme.caption(
-                                            size: 11.5,
-                                            color: SolaterraColors.white
-                                                .withValues(alpha: 0.90),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Container(
-                                        key: const Key('home_hero_cta'),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 8,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: SolaterraColors.goldenYellow,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: const Text(
-                                          'Mulai',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: SolaterraColors.charcoal,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    greetingText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: SolaterraTheme.caption(
+                                      size: 11.5,
+                                      color: SolaterraColors.mutedGray,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
+                            IconButton(
+                              key: const Key('home_refresh_button'),
+                              tooltip: 'Muat Ulang Beranda',
+                              onPressed: _controller.isLoading
+                                  ? null
+                                  : _controller.refresh,
+                              icon: _controller.isLoading
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: SolaterraColors.forestGreen,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.refresh_rounded,
+                                      color: SolaterraColors.charcoal,
+                                      size: 21,
+                                    ),
+                            ),
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Notifikasi',
+                                  onPressed: () {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Pantau progres budidaya & cuaca terbaru di Beranda.',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.notifications_none_rounded,
+                                    color: SolaterraColors.charcoal,
+                                    size: 22,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: SolaterraColors.tomatoRed,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 2),
+                            InkWell(
+                              key: const Key('home_profile_avatar_button'),
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: widget.onOpenProfileTab,
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: SolaterraColors.botanicalGreen
+                                        .withValues(alpha: 0.45),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: SolaterraColors.warmCream,
+                                  child: Text(
+                                    displayName.isNotEmpty
+                                        ? displayName.characters.first
+                                            .toUpperCase()
+                                        : 'P',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: SolaterraColors.forestGreen,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
+                        const SizedBox(height: 14),
 
-                  // E. GROCERY-STYLE KATEGORI & KOMODITAS RESMI SOLANACEAE
-                  _HomeGroceryCommodityGrid(
-                    selectedCategory: _selectedCategory,
-                    searchQuery: _searchQuery,
-                    onOpenPlants: widget.onOpenPlantsTab,
-                    onOpenCrop: _openPlantProfile,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // F. QUICK ACCESS FITUR SOLATERRA (Ringkas & bersih)
-                  HomeQuickAccessSection(
-                    shortcuts: shortcuts,
-                    onOpenCultivationTab: widget.onOpenCultivationTab,
-                    nextStage: flow.nextRecommendedStage,
-                    completedStageCount: flow.completedCount,
-                    totalStageCount: flow.totalStages,
-                    onOpenNextStage: () => _openModuleAndRefresh(
-                      buildSolaterraStagePage(flow.nextRecommendedStage.id),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // F2. SOLAFARM CARD
-                  SolaterraSurfaceCard(
-                    backgroundColor: SolaterraColors.warmCream,
-                    borderColor: SolaterraColors.botanicalGreen.withValues(
-                      alpha: 0.28,
-                    ),
-                    padding: const EdgeInsets.all(14),
-                    onTap: () => _openModuleAndRefresh(const SolaFarmPage()),
-                    child: InkWell(
-                      key: const Key('home_open_solafarm'),
-                      onTap: () => _openModuleAndRefresh(const SolaFarmPage()),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: SolaterraColors.forestGreen,
-                              borderRadius: BorderRadius.circular(14),
+                        // SEARCH BAR
+                        Container(
+                          decoration: BoxDecoration(
+                            color: SolaterraColors.warmCream,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: SolaterraColors.borderSoft,
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Image.asset(
-                              SolaterraAssets.featureSolafarm,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.spa_rounded,
-                                color: SolaterraColors.goldenYellow,
-                                size: 22,
+                          ),
+                          child: TextField(
+                            key: const Key('home_search_field'),
+                            controller: _searchController,
+                            onChanged: (value) =>
+                                setState(() => _searchQuery = value),
+                            style: const TextStyle(
+                              fontFamily: SolaterraTheme.fontFamily,
+                              fontSize: 13.5,
+                              color: SolaterraColors.charcoal,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Cari tanaman, panduan, atau fitur...',
+                              hintStyle: TextStyle(
+                                fontFamily: SolaterraTheme.fontFamily,
+                                fontSize: 13,
+                                color: SolaterraColors.mutedGray
+                                    .withValues(alpha: 0.9),
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                color: SolaterraColors.forestGreen,
+                                size: 20,
+                              ),
+                              suffixIcon: _searchQuery.trim().isNotEmpty
+                                  ? IconButton(
+                                      tooltip: 'Hapus pencarian',
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                        color: SolaterraColors.mutedGray,
+                                      ),
+                                    )
+                                  : null,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 13,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'SOLAFARM',
-                                  style: SolaterraTheme.cardTitle(
-                                    size: 14.5,
-                                    color: SolaterraColors.forestGreen,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Virtual Farming Journey • Simulasi & edukasi tanam',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: SolaterraTheme.caption(size: 11),
-                                ),
-                              ],
-                            ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 2. HERO BANNER CAROUSEL
+                        HomeHeroBannerCarousel(
+                          controller: _heroController,
+                          currentIndex: _heroIndex,
+                          onPageChanged: (idx) =>
+                              setState(() => _heroIndex = idx),
+                          onStartCultivation: () {
+                            if (widget.onOpenCultivationTab != null) {
+                              widget.onOpenCultivationTab!();
+                            } else {
+                              _openModuleAndRefresh(const SolaspacePage());
+                            }
+                          },
+                          onOpenCare: () =>
+                              _openModuleAndRefresh(const SolacarePage()),
+                          onOpenPlants: () {
+                            if (widget.onOpenPlantsTab != null) {
+                              widget.onOpenPlantsTab!();
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 3. WEATHER CARD
+                        HomeWeatherSummaryCard(
+                          latestWeather: snapshot.latestWeatherEntry,
+                          onOpenClimate: () =>
+                              _openModuleAndRefresh(const SolaclimatePage()),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // 4. AKSES CEPAT BUDIDAYA (7 FITUR, TANPA SOLAHARVEST)
+                        HomeQuickAccessSection(
+                          shortcuts: shortcuts.isEmpty
+                              ? allShortcuts
+                              : shortcuts,
+                          onOpenCultivationTab: widget.onOpenCultivationTab,
+                          nextStage: effectiveNextStage,
+                          completedStageCount: flow.completedCount,
+                          totalStageCount: flow.totalStages,
+                          onOpenNextStage: () => _openModuleAndRefresh(
+                            buildSolaterraStagePage(effectiveNextStage.id),
                           ),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 14,
-                            color: SolaterraColors.forestGreen,
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        // 5. KARTU FITUR UNGGULAN (SOLAFARM & SOLALY)
+                        HomeFeaturedDuoCards(
+                          onOpenSolafarm: () =>
+                              _openModuleAndRefresh(const SolaFarmPage()),
+                          onOpenSolaly: () =>
+                              _openModuleAndRefresh(const SolalyPage()),
+                        ),
+                        const SizedBox(height: 22),
+
+                        // 6. KOMODITAS UNGGULAN (HORIZONTAL COLORFUL CARDS)
+                        HomeFeaturedCommoditiesStrip(
+                          crops: featuredCrops.isEmpty
+                              ? allFiveCrops
+                              : featuredCrops,
+                          onOpenCrop: _openPlantProfile,
+                          onOpenPlantsTab: widget.onOpenPlantsTab,
+                        ),
+                        const SizedBox(height: 20),
+
+                        // 7. RINGKASAN KEBUN & AKTIVITAS TERBARU
+                        HomeKpiSection(
+                          snapshot: snapshot,
+                          onOpenInsightTab: widget.onOpenInsightTab,
+                        ),
+                        const SizedBox(height: 16),
+                        HomeRecentActivitySection(
+                          activities: snapshot.recentActivities(5),
+                          onOpenInsightTab: widget.onOpenInsightTab,
+                        ),
+                        const SizedBox(height: 12),
+                        HomeInfoBanner(snapshot: snapshot),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 18),
-
-                  // G. RINGKASAN CUACA & INSIGHT PERTANIAN
-                  HomeWeatherSummaryCard(
-                    latestWeather: snapshot.latestWeatherEntry,
-                    onOpenClimate: () =>
-                        _openModuleAndRefresh(const SolaclimatePage()),
-                  ),
-                  const SizedBox(height: 16),
-                  HomeKpiSection(
-                    snapshot: snapshot,
-                    onOpenInsightTab: widget.onOpenInsightTab,
-                  ),
-                  const SizedBox(height: 18),
-                  HomeRecentActivitySection(
-                    activities: snapshot.recentActivities(5),
-                    onOpenInsightTab: widget.onOpenInsightTab,
-                  ),
-                  const SizedBox(height: 18),
-
-                  // H. KOMODITAS UNGGULAN
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: SectionHeader(
-                          title: 'Komoditas Unggulan',
-                          subtitle: 'Kenali tanaman Solanaceae',
-                        ),
-                      ),
-                      if (widget.onOpenPlantsTab != null)
-                        TextButton(
-                          key: const Key('home_open_plants_tab'),
-                          onPressed: widget.onOpenPlantsTab,
-                          style: TextButton.styleFrom(
-                            foregroundColor: forestGreen,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'Lihat Katalog',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  for (final crop in featuredCrops)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Material(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          key: Key('home_commodity_${crop.displayName}'),
-                          onTap: () => _openPlantProfile(crop),
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Row(
-                              children: [
-                                CropPhotoWidget(
-                                  profile: crop,
-                                  width: 58,
-                                  height: 58,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        crop.displayName,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: forestGreen,
-                                        ),
-                                      ),
-                                      Text(
-                                        crop.scientificName,
-                                        style: const TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          fontSize: 11,
-                                          color: Colors.black54,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        crop.harvestWindowLabel,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: crop.accentColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.arrow_forward_ios_rounded,
-                                  size: 14,
-                                  color: Colors.black38,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  HomeInfoBanner(snapshot: snapshot),
-                  ],
                 ),
               ),
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-// =============================
-// GROCERY-STYLE COMMODITY GRID (OFFICIAL ILLUSTRATIONS)
-// =============================
-
-class _HomeGroceryCommodityGrid extends StatelessWidget {
-  final String selectedCategory;
-  final String searchQuery;
-  final VoidCallback? onOpenPlants;
-  final void Function(SolaterraCropProfile profile) onOpenCrop;
-
-  const _HomeGroceryCommodityGrid({
-    required this.selectedCategory,
-    required this.searchQuery,
-    this.onOpenPlants,
-    required this.onOpenCrop,
-  });
-
-  bool _matchesCategory(SolaterraCropProfile crop) {
-    if (selectedCategory == 'Semua' || selectedCategory == 'Tips Budidaya') {
-      return true;
-    }
-    return crop.displayName.toLowerCase().contains(
-          selectedCategory.toLowerCase(),
-        );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final q = searchQuery.trim().toLowerCase();
-    final filtered = SolaterraCropCatalog.all.where((crop) {
-      if (!_matchesCategory(crop)) return false;
-      if (q.isEmpty) return true;
-      return crop.displayName.toLowerCase().contains(q) ||
-          crop.scientificName.toLowerCase().contains(q) ||
-          crop.tagline.toLowerCase().contains(q);
-    }).toList(growable: false);
-
-    final rows = <List<SolaterraCropProfile>>[];
-    for (var i = 0; i < filtered.length; i += 2) {
-      rows.add(
-        filtered.sublist(i, (i + 2) > filtered.length ? filtered.length : i + 2),
-      );
-    }
-
-    return Column(
-      key: const Key('home_grocery_commodity_section'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Komoditas Solanaceae',
-                    style: SolaterraTheme.sectionTitle(size: 17),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    selectedCategory == 'Semua'
-                        ? 'Pilih komoditas untuk panduan & pantau kebun'
-                        : 'Kategori $selectedCategory (${filtered.length})',
-                    style: SolaterraTheme.caption(size: 11.5),
-                  ),
-                ],
-              ),
-            ),
-            if (onOpenPlants != null)
-              TextButton(
-                onPressed: onOpenPlants,
-                style: TextButton.styleFrom(
-                  foregroundColor: SolaterraColors.forestGreen,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Katalog',
-                  style: TextStyle(
-                    fontFamily: SolaterraTheme.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (filtered.isEmpty)
-          SolaterraSurfaceCard(
-            backgroundColor: SolaterraColors.warmCream,
-            radius: 20,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.search_off_rounded,
-                  color: SolaterraColors.forestGreen,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Komoditas "$searchQuery" tidak ditemukan. Coba cabai, tomat, terong, kentang, atau paprika.',
-                    style: SolaterraTheme.caption(size: 12),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          for (var r = 0; r < rows.length; r++) ...[
-            if (r > 0) const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var c = 0; c < 2; c++) ...[
-                  if (c > 0) const SizedBox(width: 12),
-                  Expanded(
-                    child: c < rows[r].length
-                        ? _GroceryCropCard(
-                            crop: rows[r][c],
-                            onTap: () => onOpenCrop(rows[r][c]),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ],
-            ),
-          ],
-      ],
-    );
-  }
-}
-
-class _GroceryCropCard extends StatelessWidget {
-  final SolaterraCropProfile crop;
-  final VoidCallback onTap;
-
-  const _GroceryCropCard({
-    required this.crop,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final illustrationPath = SolaterraAssets.illustrationForCrop(crop.cropId);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: SolaterraColors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: SolaterraColors.borderSoft),
-        boxShadow: [
-          BoxShadow(
-            color: SolaterraColors.forestGreen.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 112,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: crop.tintColor,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  padding: const EdgeInsets.all(8),
-                  child: Image.asset(
-                    illustrationPath,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => CropPhotoWidget(
-                      profile: crop,
-                      fit: BoxFit.cover,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: crop.accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    crop.harvestWindowLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: SolaterraTheme.fontFamily,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: crop.accentColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  crop.displayName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: SolaterraTheme.cardTitle(size: 13.5),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  crop.scientificName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SolaterraTheme.caption(size: 10.5).copyWith(
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

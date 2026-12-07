@@ -526,13 +526,14 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // 2. SOLAHARVEST
-      await tester.ensureVisible(find.byKey(const Key('home_shortcut_solaharvest')));
+      // 2. SOLAHARVEST dihapus dari Beranda; digantikan SOLAINSIGHT
+      expect(find.byKey(const Key('home_shortcut_solaharvest')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('home_shortcut_solainsight')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home_shortcut_solaharvest')));
+      await tester.tap(find.byKey(const Key('home_shortcut_solainsight')));
       await tester.pumpAndSettle();
-      expect(find.byType(SolaharvestPage), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byType(SolainsightPage), findsOneWidget);
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
 
       // 3. SOLASPACE

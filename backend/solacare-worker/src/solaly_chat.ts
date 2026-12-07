@@ -271,24 +271,28 @@ async function readRequestTextWithLimit(
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {
-          // Abaikan error pembatalan stream.
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {
+            // Abaikan error pembatalan stream.
+          }
+          throw new SolalyHttpError(
+            413,
+            'Ukuran permintaan melebihi batas maksimal server.',
+          );
         }
-        throw new SolalyHttpError(
-          413,
-          'Ukuran permintaan melebihi batas maksimal server.',
-        );
+        chunks.push(value);
       }
-      chunks.push(value);
     }
+  } finally {
+    reader.releaseLock();
   }
 
   const merged = new Uint8Array(totalBytes);
@@ -326,16 +330,32 @@ function buildSystemInstruction(moduleContextJson: string | null): string {
 }
 
 function buildGeminiRequestBody(parsed: ParsedSolalyRequest): Record<string, unknown> {
-  const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [
-    ...parsed.history.map((turn) => ({
-      role: turn.role,
-      parts: [{ text: turn.text }],
-    })),
-    {
+  const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+
+  for (const turn of parsed.history) {
+    if (contents.length === 0 && turn.role === 'model') {
+      continue;
+    }
+    const last = contents[contents.length - 1];
+    if (last && last.role === turn.role) {
+      last.parts.push({ text: turn.text });
+    } else {
+      contents.push({
+        role: turn.role,
+        parts: [{ text: turn.text }],
+      });
+    }
+  }
+
+  const lastTurn = contents[contents.length - 1];
+  if (lastTurn && lastTurn.role === 'user') {
+    lastTurn.parts.push({ text: parsed.message });
+  } else {
+    contents.push({
       role: 'user',
       parts: [{ text: parsed.message }],
-    },
-  ];
+    });
+  }
 
   return {
     systemInstruction: {

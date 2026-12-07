@@ -23,11 +23,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate required Supabase secrets (without printing values)
+      - name: Validate required Supabase and AI secrets (without printing values)
         shell: bash
         env:
           CHECK_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           CHECK_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CHECK_AI_BASE_URL: ${{ secrets.SOLATERRA_AI_BASE_URL }}
         run: |
           MISSING=0
 
@@ -52,6 +53,23 @@ jobs:
             echo "SUPABASE_ANON_KEY: AVAILABLE (length=${#CHECK_SUPABASE_ANON_KEY})"
           else
             echo "SUPABASE_ANON_KEY: MISSING"
+            MISSING=1
+          fi
+
+          if [ -n "$CHECK_AI_BASE_URL" ]; then
+            echo "SOLATERRA_AI_BASE_URL: AVAILABLE (length=${#CHECK_AI_BASE_URL})"
+            CLEAN_AI="${CHECK_AI_BASE_URL//$'\r'/}"
+            CLEAN_AI="${CLEAN_AI//$'\n'/}"
+            CLEAN_AI="${CLEAN_AI#"${CLEAN_AI%%[![:space:]]*}"}"
+            CLEAN_AI="${CLEAN_AI%"${CLEAN_AI##*[![:space:]]}"}"
+            if [[ "$CLEAN_AI" == https://* ]]; then
+              echo "SOLATERRA_AI_BASE_URL_FORMAT: VALID_HTTPS"
+            else
+              echo "SOLATERRA_AI_BASE_URL_FORMAT: INVALID (harus diawali https:// tanpa kutip)" >&2
+              MISSING=1
+            fi
+          else
+            echo "SOLATERRA_AI_BASE_URL: MISSING"
             MISSING=1
           fi
 

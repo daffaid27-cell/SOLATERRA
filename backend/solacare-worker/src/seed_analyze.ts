@@ -267,7 +267,16 @@ function validateAndCleanBase64(rawBase64: string): string {
   return clean;
 }
 
-function buildSeedPrompt(_payload: SeedAnalyzeRequestBody): string {
+function buildSeedPrompt(payload: SeedAnalyzeRequestBody): string {
+  const hints: string[] = [];
+  if (payload.plantType && payload.plantType.trim().length > 0) {
+    hints.push(`- Dugaan jenis tanaman dari pengguna (verifikasi tetap dari foto): ${payload.plantType.trim()}`);
+  }
+  if (payload.sampleType && payload.sampleType.trim().length > 0) {
+    hints.push(`- Dugaan jenis sampel dari pengguna (verifikasi tetap dari foto): ${payload.sampleType.trim()}`);
+  }
+  const hintBlock = hints.length > 0 ? `\nKonteks opsional pengguna:\n${hints.join('\n')}` : '';
+
   return [
     'Kamu adalah sistem identifikasi & evaluasi visual otomatis SOLASEED pada aplikasi SOLATERRA.',
     'Tugasmu menganalisis foto benih atau bibit secara OTOMATIS tanpa input manual pengguna:',
@@ -299,6 +308,7 @@ function buildSeedPrompt(_payload: SeedAnalyzeRequestBody): string {
     '  "limitations": string[],',
     '  "disclaimer": string',
     '}',
+    ...(hintBlock ? [hintBlock] : []),
   ].join('\n');
 }
 
