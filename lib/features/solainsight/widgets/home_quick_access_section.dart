@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/constants/solaterra_assets.dart';
 import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
 import 'package:solaterra/features/solainsight/widgets/insight_ui_tokens.dart';
 
@@ -10,6 +11,7 @@ class HomeModuleShortcut {
   final String label;
   final String caption;
   final IconData icon;
+  final String? assetPath;
   final Color color;
   final VoidCallback onTap;
   final int? stepNumber;
@@ -20,6 +22,7 @@ class HomeModuleShortcut {
     required this.label,
     required this.caption,
     required this.icon,
+    this.assetPath,
     required this.color,
     required this.onTap,
     this.stepNumber,
@@ -170,13 +173,19 @@ class _NextStageQuickBanner extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: stage.id.color.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(11),
+                  color: stage.id.color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(stage.id.icon, color: stage.id.color, size: 20),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  SolaterraAssets.forStage(stage.id),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      Icon(stage.id.icon, color: stage.id.color, size: 20),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -287,13 +296,24 @@ class _ShortcutTile extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    height: 42,
-                    width: 42,
+                    height: 48,
+                    width: 48,
                     decoration: BoxDecoration(
-                      color: shortcut.color.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(13),
+                      color: shortcut.color.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(shortcut.icon, color: shortcut.color, size: 21),
+                    clipBehavior: Clip.antiAlias,
+                    child: shortcut.assetPath != null
+                        ? Image.asset(
+                            shortcut.assetPath!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Icon(
+                              shortcut.icon,
+                              color: shortcut.color,
+                              size: 22,
+                            ),
+                          )
+                        : Icon(shortcut.icon, color: shortcut.color, size: 22),
                   ),
                   if (shortcut.stepNumber != null)
                     Positioned(

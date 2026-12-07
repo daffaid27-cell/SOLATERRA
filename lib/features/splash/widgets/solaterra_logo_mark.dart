@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/constants/solaterra_assets.dart';
 import 'package:solaterra/features/splash/widgets/solaterra_brand_palette.dart';
 
 /// Logo vektor proporsional SOLATERRA (rasio 1:1) dengan elemen matahari emas,
@@ -48,8 +49,12 @@ class SolaterraLogoMark extends StatelessWidget {
             ],
           ),
           padding: EdgeInsets.all(size * 0.14),
-          child: CustomPaint(
-            painter: _SolaterraLogoPainter(),
+          child: Image.asset(
+            SolaterraAssets.brandSymbol,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => CustomPaint(
+              painter: _SolaterraLogoPainter(),
+            ),
           ),
         ),
       ),

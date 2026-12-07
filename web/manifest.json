@@ -1,23 +1,27 @@
 {
-    "name": "solaterra",
-    "short_name": "solaterra",
-    "start_url": ".",
+    "id": "/",
+    "name": "SOLATERRA",
+    "short_name": "SOLATERRA",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FBF9F1",
+    "theme_color": "#1B4D2E",
+    "description": "SOLATERRA — Smart Agriculture Platform untuk budidaya tanaman Solanaceae.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-maskable-192.png",

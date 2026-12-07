@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/constants/solaterra_assets.dart';
 import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
@@ -517,13 +518,19 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: nextStage.id.color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+              color: nextStage.id.color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(nextStage.id.icon, color: nextStage.id.color),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              SolaterraAssets.forStage(nextStage.id),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) =>
+                  Icon(nextStage.id.icon, color: nextStage.id.color),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -616,26 +623,46 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
                 Column(
                   children: [
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: stage.id.color.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.asset(
+                        SolaterraAssets.forStage(stage.id),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Icon(
+                          stage.id.icon,
+                          color: stage.id.color,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: stage.isCompleted
                             ? const Color(0xFF1B7F46)
                             : stage.id.color.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                      alignment: Alignment.center,
                       child: stage.isCompleted
                           ? const Icon(
                               Icons.check_rounded,
-                              size: 18,
+                              size: 12,
                               color: Colors.white,
                             )
                           : Text(
-                              '${stage.id.stepNumber}',
+                              'Tahap ${stage.id.stepNumber}',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 13,
+                                fontSize: 9.5,
                                 color: stage.id.color,
                               ),
                             ),
@@ -725,7 +752,15 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
         Expanded(
           child: OutlinedButton.icon(
             onPressed: widget.onOpenInsightTab,
-            icon: const Icon(Icons.bar_chart_rounded, size: 18),
+            icon: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                SolaterraAssets.featureSolainsight,
+                width: 22,
+                height: 22,
+                fit: BoxFit.cover,
+              ),
+            ),
             label: const Text('SOLAINSIGHT'),
             style: OutlinedButton.styleFrom(
               foregroundColor: _forestGreen,
@@ -741,7 +776,15 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
         Expanded(
           child: ElevatedButton.icon(
             onPressed: widget.onOpenSolaly,
-            icon: const Icon(Icons.smart_toy_outlined, size: 18),
+            icon: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                SolaterraAssets.featureSolaly,
+                width: 22,
+                height: 22,
+                fit: BoxFit.cover,
+              ),
+            ),
             label: const Text('Tanya SOLALY'),
             style: ElevatedButton.styleFrom(
               backgroundColor: _forestGreen,

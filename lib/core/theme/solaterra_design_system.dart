@@ -2,6 +2,7 @@ import 'dart:ui';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:solaterra/core/constants/solaterra_assets.dart';
 
 /// Palet warna resmi SOLATERRA 2.0 — Minimalist Colourful Organic-Tech.
 ///
@@ -262,9 +263,9 @@ class SolaterraOfficialLogo extends StatelessWidget {
     return ClipRRect(
       borderRadius: borderRadius,
       child: Image.asset(
-        'assets/images/brand/solaterra_logo.jpg',
+        SolaterraAssets.brandSymbol,
         height: height,
-        width: width,
+        width: width ?? height,
         fit: BoxFit.contain,
         errorBuilder: (_, _, _) => Container(
           height: height,

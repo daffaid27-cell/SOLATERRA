@@ -88,13 +88,9 @@ jobs:
       - name: Pull Vercel environment configuration
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
 
-      - name: Package prebuilt output for Vercel
+      - name: Package prebuilt output for Vercel Production
         run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
 
-      
-      - name: Package prebuilt output for Vercel Preview
-        run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Deploy build/web to Vercel Preview (NON-PRODUCTION)
-        run: vercel deploy --prebuilt --target=preview --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy build/web to Vercel Production
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
 
