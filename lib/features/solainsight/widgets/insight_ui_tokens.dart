@@ -9,14 +9,14 @@ import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
 class InsightUiTokens {
   InsightUiTokens._();
 
-  static const Color forestGreen = Color(0xFF24543A);
-  static const Color leafGreen = Color(0xFF79A95B);
-  static const Color eggplantPurple = Color(0xFF80518D);
-  static const Color tomatoRed = Color(0xFFD94B45);
-  static const Color potatoGold = Color(0xFFE6C77A);
-  static const Color amberWarning = Color(0xFF9A5B00);
-  static const Color botanicalCream = Color(0xFFF4F1E7);
-  static const Color slateBlue = Color(0xFF456478);
+  static const Color forestGreen = Color(0xFF1B4D2E);
+  static const Color leafGreen = Color(0xFF7EA84A);
+  static const Color eggplantPurple = Color(0xFF6A3D7A);
+  static const Color tomatoRed = Color(0xFFC34449);
+  static const Color potatoGold = Color(0xFFF4B740);
+  static const Color amberWarning = Color(0xFF8B5E3C);
+  static const Color botanicalCream = Color(0xFFFFFFFF);
+  static const Color slateBlue = Color(0xFF3B8EDC);
 
   static const List<Color> harvestBarPalette = [
     forestGreen,

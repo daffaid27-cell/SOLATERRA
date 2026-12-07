@@ -38,8 +38,8 @@ class CultivationFlowPage extends StatefulWidget {
 }
 
 class _CultivationFlowPageState extends State<CultivationFlowPage> {
-  static const Color _forestGreen = Color(0xFF24543A);
-  static const Color _cream = Color(0xFFF6F6EE);
+  static const Color _forestGreen = Color(0xFF1B4D2E);
+  static const Color _cream = Color(0xFFFFFFFF);
 
   final CultivationFlowEvaluator _evaluator = const CultivationFlowEvaluator();
 
@@ -257,8 +257,10 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
         onRefresh: _loadFlowData,
         child: ListView(
           key: const Key('cultivation_flow_list'),
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 112),
           children: [
+            _buildPlantCollectionStrip(flow),
+            const SizedBox(height: 16),
             _buildNextStepBanner(flow.nextRecommendedStage),
             const SizedBox(height: 18),
               Row(
@@ -301,6 +303,201 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
             ],
           ),
         ),
+    );
+  }
+
+  Widget _buildPlantCollectionStrip(CultivationFlowSummary flow) {
+    final activeProfile = SolaterraCropCatalog.byId(_context.activeCropId);
+    final progressRatio = flow.totalStages == 0
+        ? 0.0
+        : (flow.completedCount / flow.totalStages).clamp(0.0, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF6F8F5),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: _forestGreen.withValues(alpha: 0.10),
+            ),
+          ),
+          child: Row(
+            children: [
+              CropPhotoWidget(
+                profile: activeProfile,
+                width: 48,
+                height: 48,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Komoditas Aktif • ${flow.completedCount}/${flow.totalStages} Tahap',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: _forestGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      activeProfile.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progressRatio,
+                        minHeight: 5,
+                        backgroundColor: _forestGreen.withValues(alpha: 0.12),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          _forestGreen,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: _pickActiveCrop,
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text(
+                  'Ganti',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _forestGreen,
+                  side: BorderSide(color: _forestGreen.withValues(alpha: 0.25)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Koleksi Tanaman',
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: _forestGreen,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 158,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: SolaterraCropCatalog.all.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, index) {
+              final profile = SolaterraCropCatalog.all[index];
+              final isSelected = profile.cropId == _context.activeCropId;
+              return GestureDetector(
+                onTap: () async {
+                  final updated = await widget.contextService.setActiveCrop(
+                    profile.cropId,
+                  );
+                  if (!mounted) return;
+                  setState(() => _context = updated);
+                },
+                child: Container(
+                  width: 136,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? _forestGreen.withValues(alpha: 0.08)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isSelected
+                          ? _forestGreen
+                          : Colors.black.withValues(alpha: 0.08),
+                      width: isSelected ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: CropPhotoWidget(
+                                profile: profile,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            if (isSelected)
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: const BoxDecoration(
+                                    color: _forestGreen,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.check_rounded,
+                                    size: 11,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        profile.displayName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F2937),
+                        ),
+                      ),
+                      Text(
+                        isSelected ? 'Aktif dipilih' : 'Ketuk untuk pilih',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected ? _forestGreen : Colors.black45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

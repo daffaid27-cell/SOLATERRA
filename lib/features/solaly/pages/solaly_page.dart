@@ -264,7 +264,11 @@ class _SolalyPageState extends State<SolalyPage> {
           children: [
             Text(
               'SOLALY',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+                color: Colors.white,
+              ),
             ),
             Text(
               'Asisten Budidaya Solanaceae',

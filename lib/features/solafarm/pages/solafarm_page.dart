@@ -24,9 +24,9 @@ class SolaFarmPage extends StatefulWidget {
 }
 
 class _SolaFarmPageState extends State<SolaFarmPage> {
-  static const Color _forestGreen = Color(0xFF24543A);
-  static const Color _cream = Color(0xFFF6F6EE);
-  static const Color _soilBrown = Color(0xFF795548);
+  static const Color _forestGreen = Color(0xFF1B4D2E);
+  static const Color _cream = Color(0xFFFFFFFF);
+  static const Color _soilBrown = Color(0xFF8B5E3C);
 
   late final SolaFarmController _controller;
   late final bool _ownsController;

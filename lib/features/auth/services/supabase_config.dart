@@ -15,6 +15,13 @@ class SupabaseConfig {
     defaultValue: '',
   );
 
+  /// Mode Preview UI lokal (hanya aktif jika `--dart-define=SOLATERRA_UI_PREVIEW=true`).
+  /// Tidak pernah aktif secara default dan tidak pernah mengakses database produksi.
+  static const bool uiPreviewEnabled = bool.fromEnvironment(
+    'SOLATERRA_UI_PREVIEW',
+    defaultValue: false,
+  );
+
   static const String photoBucketName = 'solaterra-photos';
 
   static bool _initialized = false;

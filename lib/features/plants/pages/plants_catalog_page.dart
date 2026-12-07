@@ -29,8 +29,8 @@ class PlantsCatalogPage extends StatefulWidget {
 }
 
 class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
-  static const Color _forestGreen = Color(0xFF24543A);
-  static const Color _cream = Color(0xFFF6F6EE);
+  static const Color _forestGreen = Color(0xFF1B4D2E);
+  static const Color _cream = Color(0xFFFFFFFF);
 
   String _searchQuery = '';
   Map<SpaceCropId, SolagrowPlantRecord> _latestPlantByCrop = const {};
@@ -98,7 +98,7 @@ class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
           onRefresh: _loadGrowData,
           child: ListView(
             key: const Key('plants_catalog_list'),
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 112),
             children: [
               Row(
                 children: [
@@ -150,13 +150,13 @@ class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
                     color: _forestGreen,
                   ),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: const Color(0xFFF7F4E8),
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 16,
                     vertical: 12,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(999),
                     borderSide: BorderSide.none,
                   ),
                 ),

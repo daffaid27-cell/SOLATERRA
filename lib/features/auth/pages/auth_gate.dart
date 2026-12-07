@@ -19,6 +19,7 @@ class AuthGate extends StatefulWidget {
   final AuthGateway authGateway;
   final CloudSyncService cloudSyncService;
   final bool enableWelcomeScreen;
+  final bool enableUiPreviewMode;
   final Widget Function(
     BuildContext context,
     AuthAccount account,
@@ -31,6 +32,7 @@ class AuthGate extends StatefulWidget {
     required this.authGateway,
     required this.cloudSyncService,
     this.enableWelcomeScreen = false,
+    this.enableUiPreviewMode = false,
     required this.authenticatedBuilder,
   });
 
@@ -50,6 +52,14 @@ class _AuthGateState extends State<AuthGate> {
   Future<void>? _inFlightLoginSync;
   String? _syncingUserId;
   String? _completedSyncUserId;
+  bool _inDemoPreview = false;
+
+  static const AuthAccount _demoPreviewAccount = AuthAccount(
+    userId: 'demo_preview_local',
+    email: 'demo@solaterra.local',
+    fullName: 'Petani Demo',
+    username: 'petani_demo',
+  );
 
   @override
   void initState() {
@@ -57,6 +67,8 @@ class _AuthGateState extends State<AuthGate> {
     _account = widget.authGateway.currentAccount;
     if (_account != null) {
       _syncForAccount(_account!);
+    } else if (widget.enableUiPreviewMode) {
+      _inDemoPreview = true;
     }
     _authSub = widget.authGateway.authStateChanges.listen((nextAccount) {
       if (!mounted) return;
@@ -158,6 +170,70 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (_inDemoPreview && _account == null) {
+      return Column(
+        children: [
+          Material(
+            color: const Color(0xFFF4B740),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.visibility_outlined,
+                      size: 16,
+                      color: Color(0xFF27352D),
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'MODE PREVIEW UI (DEMO LOKAL) • Tanpa akses database produksi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF27352D),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('exit_ui_preview_button'),
+                      onPressed: () => setState(() => _inDemoPreview = false),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF1B4D2E),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Halaman Login',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: widget.authenticatedBuilder(
+              context,
+              _demoPreviewAccount,
+              () async {
+                if (mounted) setState(() => _inDemoPreview = false);
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
     final activeAccount = _account;
     if (activeAccount == null) {
       final showWelcome =

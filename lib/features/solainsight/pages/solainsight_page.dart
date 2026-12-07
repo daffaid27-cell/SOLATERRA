@@ -85,7 +85,7 @@ class _SolainsightPageState extends State<SolainsightPage> {
             onRefresh: _controller.refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 124),
               children: [
                 InsightHeader(
                   snapshot: snapshot,

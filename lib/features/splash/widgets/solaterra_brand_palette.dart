@@ -6,17 +6,17 @@ import 'package:flutter/material.dart';
 class SolaterraBrandPalette {
   const SolaterraBrandPalette._();
 
-  static const Color warmCream = Color(0xFFFAF6EE);
-  static const Color offWhite = Color(0xFFFFFDF9);
+  static const Color warmCream = Color(0xFFF7F4E8);
+  static const Color offWhite = Color(0xFFFFFCF6);
   static const Color softSand = Color(0xFFF2E9D8);
 
-  static const Color forestGreen = Color(0xFF1F4E38);
-  static const Color botanicalGreen = Color(0xFF6FAF5C);
-  static const Color tomatoRed = Color(0xFFE15549);
-  static const Color eggplantPurple = Color(0xFF7B4F8E);
-  static const Color waterBlue = Color(0xFF3E9FD8);
-  static const Color soilBrown = Color(0xFF7C553A);
-  static const Color goldenYellow = Color(0xFFF2BE42);
+  static const Color forestGreen = Color(0xFF1B4D2E);
+  static const Color botanicalGreen = Color(0xFF7EA84A);
+  static const Color tomatoRed = Color(0xFFC34449);
+  static const Color eggplantPurple = Color(0xFF6A3D7A);
+  static const Color waterBlue = Color(0xFF3B8EDC);
+  static const Color soilBrown = Color(0xFF8B5E3C);
+  static const Color goldenYellow = Color(0xFFF4B740);
 
   static const String fontFamily = 'Montserrat';
   static const List<String> fontFamilyFallback = <String>[

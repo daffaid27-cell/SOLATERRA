@@ -611,7 +611,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SolaterraPlantDetailPage), findsNothing);
 
-    await _scrollHomeTo(tester, find.byKey(const Key('home_open_plants_tab')));
+    await _scrollHomeTo(
+      tester,
+      find.byKey(const Key('home_open_plants_tab')),
+      delta: -240,
+    );
     await tester.tap(find.byKey(const Key('home_open_plants_tab')));
     await tester.pumpAndSettle();
     expect(find.text('Katalog Tanaman'), findsOneWidget);

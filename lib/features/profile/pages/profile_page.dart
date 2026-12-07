@@ -31,10 +31,11 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  static const Color _forestGreen = Color(0xFF24543A);
-  static const Color _bgColor = Color(0xFFF6F6EE);
+  static const Color _forestGreen = Color(0xFF1B4D2E);
+  static const Color _bgColor = Color(0xFFFFFFFF);
 
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
   final _nameController = TextEditingController();
   final _locationController = TextEditingController();
   final _focusController = TextEditingController();
@@ -62,6 +63,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _nameController.dispose();
     _locationController.dispose();
     _focusController.dispose();
@@ -183,6 +185,9 @@ class _ProfilePageState extends State<ProfilePage> {
         _statusMessage = 'Profil berhasil disimpan.';
         _statusIsError = false;
       });
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Profil berhasil disimpan.'),
@@ -235,7 +240,8 @@ class _ProfilePageState extends State<ProfilePage> {
               )
             : ListView(
                 key: const Key('profile_scroll_view'),
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
                 children: [
                   Row(
                     children: [
