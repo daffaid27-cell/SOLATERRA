@@ -30,6 +30,14 @@
 	<string>SOLATERRA memerlukan akses kamera untuk memotret tanaman, benih, tanah, dan lokasi kebun agar dapat dianalisis oleh fitur AI SOLACARE, SOLASEED, SOLASOIL, dan SOLASPACE.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SOLATERRA memerlukan akses galeri foto untuk memilih foto tanaman, benih, tanah, lokasi kebun, dan foto profil yang akan dianalisis atau disimpan di akun Anda.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SOLATERRA memerlukan izin untuk menyimpan foto tanaman dan dokumentasi kebun ke galeri perangkat Anda.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SOLATERRA memerlukan akses lokasi untuk mendeteksi koordinat dan prakiraan cuaca aktual kebun Anda di SOLACLIMATE dan SOLASPACE.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SOLATERRA memerlukan akses mikrofon untuk fitur rekam suara (voice note) saat berkonsultasi dengan asisten AI SOLALY.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>SOLATERRA memerlukan akses pengenalan suara untuk mengubah ucapan Anda menjadi teks saat bertanya ke SOLALY.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

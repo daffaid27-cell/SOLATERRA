@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
 import 'package:solaterra/features/solasoil/models/soil_photo_analysis_result.dart';
@@ -192,21 +193,38 @@ class _SolasoilPageState extends State<SolasoilPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solasoil);
     return Scaffold(
-      backgroundColor: SoilUiTokens.botanicalCream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: SoilUiTokens.botanicalCream,
-        foregroundColor: SoilUiTokens.forestGreen,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
         elevation: 0,
-        title: const Text(
-          'SOLASOIL',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: SoilUiTokens.forestGreen,
-          ),
+        title: Row(
+          children: [
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 28,
+              height: 28,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'SOLASOIL',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: palette.primary,
+              ),
+            ),
+          ],
         ),
       ),
-      body: AnimatedBuilder(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
           final current = _controller.currentResult;
@@ -236,27 +254,44 @@ class _SolasoilPageState extends State<SolasoilPage> {
           );
         },
       ),
+      ),
+      ),
     );
   }
 
   Widget _buildHeroHeader(int savedCount) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solasoil);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF24543A), Color(0xFF3A7352)],
+        gradient: LinearGradient(
+          colors: [
+            palette.primary,
+            const Color(0xFFD97706),
+            palette.secondary,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: palette.primary.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
+              color: Colors.white.withValues(alpha: 0.22),
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.45),
+              ),
             ),
             child: const Icon(
               Icons.terrain_rounded,
@@ -282,7 +317,7 @@ class _SolasoilPageState extends State<SolasoilPage> {
                   'Foto permukaan tanah Anda untuk evaluasi warna, tekstur visual, agregat, dan saran perbaikan tanah secara otomatis ($savedCount riwayat).',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: Colors.white.withValues(alpha: 0.92),
                     height: 1.35,
                   ),
                 ),
@@ -295,40 +330,47 @@ class _SolasoilPageState extends State<SolasoilPage> {
   }
 
   Widget _buildPhotoGuideCard() {
-    return Container(
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solasoil);
+    return SolaterraGlassCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: SoilUiTokens.forestGreen.withValues(alpha: 0.14),
-        ),
-      ),
-      child: const Column(
+      radius: 20,
+      accentColor: palette.primary,
+      gradientColors: [
+        Colors.white.withValues(alpha: 0.65),
+        palette.cardGradient.last.withValues(alpha: 0.42),
+      ],
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.photo_camera_outlined,
-                size: 18,
-                color: SoilUiTokens.forestGreen,
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: palette.tertiary.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.photo_camera_outlined,
+                  size: 16,
+                  color: palette.primary,
+                ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Panduan Mengambil Foto Tanah',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: SoilUiTokens.forestGreen,
+                    color: palette.primary,
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 6),
-          Text(
+          const SizedBox(height: 6),
+          const Text(
             '• Ambil foto jarak dekat (20–30 cm) langsung mengarah ke permukaan tanah.\n'
             '• Gunakan pencahayaan alami yang merata dan hindari bayangan terlalu gelap.\n'
             '• Singkirkan plastik atau benda yang menutupi permukaan tanah agar tekstur terlihat jelas.',
@@ -341,47 +383,57 @@ class _SolasoilPageState extends State<SolasoilPage> {
 
   Widget _buildPhotoCaptureCard(bool isAnalyzing) {
     final photo = _selectedPhoto;
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solasoil);
 
-    return Container(
+    return SolaterraGlassCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      radius: 22,
+      accentColor: palette.primary,
+      gradientColors: [
+        Colors.white.withValues(alpha: 0.68),
+        palette.cardGradient.first.withValues(alpha: 0.44),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             height: 210,
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F6F1),
+              gradient: LinearGradient(
+                colors: [
+                  palette.cardGradient.first.withValues(alpha: 0.65),
+                  palette.cardGradient.last.withValues(alpha: 0.55),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: SoilUiTokens.forestGreen.withValues(alpha: 0.18),
+                color: palette.primary.withValues(alpha: 0.22),
               ),
             ),
             clipBehavior: Clip.antiAlias,
             child: photo == null
-                ? const Center(
+                ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.add_a_photo_outlined,
                           size: 38,
-                          color: SoilUiTokens.forestGreen,
+                          color: palette.primary,
                         ),
-                        SizedBox(height: 8),
+                        const SizedBox(height: 8),
                         Text(
                           'Belum ada foto tanah dipilih',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: SoilUiTokens.forestGreen,
+                            color: palette.primary,
                           ),
                         ),
-                        SizedBox(height: 2),
-                        Text(
+                        const SizedBox(height: 2),
+                        const Text(
                           'Gunakan tombol Kamera atau Galeri di bawah',
                           style: TextStyle(fontSize: 11.5, color: Colors.black54),
                         ),
@@ -395,11 +447,11 @@ class _SolasoilPageState extends State<SolasoilPage> {
                         photo.bytes,
                         key: const Key('solasoil_photo_preview'),
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Center(
+                        errorBuilder: (_, _, _) => Center(
                           child: Icon(
                             Icons.terrain_rounded,
                             size: 40,
-                            color: SoilUiTokens.forestGreen,
+                            color: palette.primary,
                           ),
                         ),
                       ),
@@ -433,8 +485,9 @@ class _SolasoilPageState extends State<SolasoilPage> {
                   icon: const Icon(Icons.camera_alt_outlined, size: 18),
                   label: const Text('Kamera'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: SoilUiTokens.forestGreen,
-                    side: const BorderSide(color: SoilUiTokens.forestGreen),
+                    foregroundColor: palette.secondary,
+                    backgroundColor: Colors.white.withValues(alpha: 0.6),
+                    side: BorderSide(color: palette.secondary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -452,8 +505,9 @@ class _SolasoilPageState extends State<SolasoilPage> {
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('Galeri'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: SoilUiTokens.forestGreen,
-                    side: const BorderSide(color: SoilUiTokens.forestGreen),
+                    foregroundColor: palette.primary,
+                    backgroundColor: Colors.white.withValues(alpha: 0.6),
+                    side: BorderSide(color: palette.primary),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -464,31 +518,47 @@ class _SolasoilPageState extends State<SolasoilPage> {
             ],
           ),
           const SizedBox(height: 10),
-          ElevatedButton.icon(
-            key: const Key('solasoil_analyze_button'),
-            onPressed: (isAnalyzing || photo == null)
-                ? null
-                : _analyzeSelectedPhoto,
-            icon: isAnalyzing
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.auto_awesome_rounded, size: 18),
-            label: Text(
-              isAnalyzing ? 'Menganalisis foto tanah...' : 'Analisis Tanah',
-              style: const TextStyle(fontWeight: FontWeight.w800),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: (isAnalyzing || photo == null)
+                    ? [
+                        palette.primary.withValues(alpha: 0.35),
+                        palette.secondary.withValues(alpha: 0.35),
+                      ]
+                    : [palette.primary, const Color(0xFFD97706)],
+              ),
+              borderRadius: BorderRadius.circular(14),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: SoilUiTokens.forestGreen,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+            child: ElevatedButton.icon(
+              key: const Key('solasoil_analyze_button'),
+              onPressed: (isAnalyzing || photo == null)
+                  ? null
+                  : _analyzeSelectedPhoto,
+              icon: isAnalyzing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: Text(
+                isAnalyzing ? 'Menganalisis foto tanah...' : 'Analisis Tanah',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                disabledBackgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
@@ -556,17 +626,16 @@ class _SolasoilPageState extends State<SolasoilPage> {
         ? const Color(0xFF1B7F46)
         : const Color(0xFFD97706);
 
-    return Container(
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solasoil);
+    return SolaterraGlassCard(
       key: const Key('solasoil_result_card'),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: badgeColor.withValues(alpha: 0.28),
-          width: 1.2,
-        ),
-      ),
+      radius: 20,
+      accentColor: badgeColor,
+      gradientColors: [
+        Colors.white.withValues(alpha: 0.70),
+        palette.cardGradient.first.withValues(alpha: 0.45),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -1,6 +1,7 @@
 import { fetchGeminiWithNetworkRetry, sanitizeApiKey } from './gemini_fetch';
 import { handleGardenAnalyze } from './garden_analyze';
 import { handleGardenVisualize } from './garden_visualize';
+import { handleGrowAnalyze } from './grow_analyze';
 import { handleSeedAnalyze } from './seed_analyze';
 import { handleSoilAnalyze } from './soil_analyze';
 import { handleSolalyChat } from './solaly_chat';
@@ -198,6 +199,16 @@ export default {
         );
       }
       return handleSoilAnalyze(request, env, primaryModel, fallbackModel);
+    }
+
+    if (path === '/grow-analyze') {
+      if (request.method !== 'POST') {
+        return jsonError(
+          405,
+          'Gunakan metode POST untuk endpoint /grow-analyze.',
+        );
+      }
+      return handleGrowAnalyze(request, env, primaryModel, fallbackModel);
     }
 
     return jsonError(404, 'Endpoint tidak ditemukan.');

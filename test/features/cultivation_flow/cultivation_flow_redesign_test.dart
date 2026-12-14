@@ -106,10 +106,10 @@ void main() {
         emptySummary.stages.map((s) => s.id).toList(),
         [
           CultivationStageId.solaspace,
-          CultivationStageId.solaclimate,
-          CultivationStageId.solaseed,
           CultivationStageId.solasoil,
+          CultivationStageId.solaseed,
           CultivationStageId.solagrow,
+          CultivationStageId.solaclimate,
           CultivationStageId.solacare,
           CultivationStageId.solaharvest,
         ],
@@ -282,20 +282,24 @@ void main() {
       expect(find.text('SOLAFARM'), findsNothing);
       expect(find.text('SOLA FARM'), findsNothing);
 
-      // Pengguna tetap bisa langsung membuka tahap ke-7 (SOLAHARVEST) tanpa terkunci
-      final harvestCard = find.byKey(const Key('cultivation_stage_solaharvest'));
+      // Pastikan SOLAHARVEST tidak lagi tampil di menu Budidaya
+      expect(find.byKey(const Key('cultivation_stage_solaharvest')), findsNothing);
+      expect(find.text('SOLAHARVEST'), findsNothing);
+
+      // Pengguna tetap bisa langsung membuka tahap SOLACARE tanpa terkunci
+      final careCard = find.byKey(const Key('cultivation_stage_solacare'));
       await tester.scrollUntilVisible(
-        harvestCard,
+        careCard,
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.ensureVisible(harvestCard);
+      await tester.ensureVisible(careCard);
       await tester.pump();
-      await tester.tap(harvestCard);
+      await tester.tap(careCard);
       await tester.pumpAndSettle();
 
-      expect(openedStage, CultivationStageId.solaharvest);
-      expect(find.text('Opened SOLAHARVEST'), findsOneWidget);
+      expect(openedStage, CultivationStageId.solacare);
+      expect(find.text('Opened SOLACARE'), findsOneWidget);
     },
   );
 }

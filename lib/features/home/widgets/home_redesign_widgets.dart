@@ -320,213 +320,419 @@ class _CarouselArrowButton extends StatelessWidget {
 }
 
 // =============================
-// KARTU FITUR UNGGULAN (SOLAFARM & SOLALY)
+// FEATURED HERO CARD BESAR (SOLAFARM)
 // =============================
 
-class HomeFeaturedDuoCards extends StatelessWidget {
+class HomeSolafarmHeroCard extends StatelessWidget {
   final VoidCallback onOpenSolafarm;
-  final VoidCallback onOpenSolaly;
 
-  const HomeFeaturedDuoCards({
+  const HomeSolafarmHeroCard({
     super.key,
     required this.onOpenSolafarm,
-    required this.onOpenSolaly,
   });
 
   @override
   Widget build(BuildContext context) {
-    final solafarmCard = _FeaturedHighlightCard(
-      cardKey: const Key('home_open_solafarm'),
-      title: 'SOLAFARM',
-      subtitle: 'Virtual Farming & Edukasi Interaktif',
-      ctaLabel: 'Jelajahi',
-      imageAsset: SolaterraAssets.featureSolafarm,
-      gradientColors: const [Color(0xFFFFF8DF), Color(0xFFEEF7E5)],
-      borderColor: const Color(0xFFD9B24C).withValues(alpha: 0.35),
-      accentColor: SolaterraColors.forestGreen,
-      onTap: onOpenSolafarm,
-    );
-
-    final solalyCard = _FeaturedHighlightCard(
-      cardKey: const Key('home_solaly_fab'),
-      title: 'SOLALY',
-      subtitle: 'Asisten Pintar Budidaya',
-      ctaLabel: 'Mulai Chat',
-      imageAsset: SolaterraAssets.featureSolaly,
-      gradientColors: const [Color(0xFFF3EEFF), Color(0xFFEEF8FF)],
-      borderColor: const Color(0xFF6A3D7A).withValues(alpha: 0.24),
-      accentColor: SolaterraColors.eggplantPurple,
-      onTap: onOpenSolaly,
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 320) {
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: solafarmCard),
-                const SizedBox(width: 12),
-                Expanded(child: solalyCard),
+        final isWide = constraints.maxWidth >= 480;
+        final illustrationSize = isWide ? 142.0 : 92.0;
+
+        return SolaterraInteractiveMotion(
+          onTap: onOpenSolafarm,
+          borderRadius: BorderRadius.circular(28),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFFFFF6D6), // Soft Yellow
+                  Color(0xFFFDFBF1), // Warm Cream
+                  Color(0xFFE5F6DF), // Fresh Green
+                ],
+                stops: [0.0, 0.48, 1.0],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: const Color(0xFFD6BA59).withValues(alpha: 0.42),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF4F8E47).withValues(alpha: 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+                BoxShadow(
+                  color: const Color(0xFFD9B24C).withValues(alpha: 0.10),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
               ],
             ),
-          );
-        }
-        return Column(
-          children: [
-            solafarmCard,
-            const SizedBox(height: 12),
-            solalyCard,
-          ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: const Key('home_open_solafarm'),
+                  borderRadius: BorderRadius.circular(28),
+                  onTap: onOpenSolafarm,
+                  child: Stack(
+                    children: [
+                      // Dekorasi botanical lembut di latar kanan
+                      Positioned(
+                        right: -24,
+                        top: -24,
+                        child: Container(
+                          width: 136,
+                          height: 136,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF81C784)
+                                .withValues(alpha: 0.16),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 44,
+                        bottom: -30,
+                        child: Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFFFFE082)
+                                .withValues(alpha: 0.22),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isWide ? 24 : 18,
+                          vertical: isWide ? 22 : 18,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SolaterraShapedLogo(
+                                        assetPath:
+                                            SolaterraAssets.featureSolafarm,
+                                        width: 34,
+                                        height: 34,
+                                        shadowColor: const Color(0xFF4F8E47),
+                                        shadowOpacity: 0.28,
+                                        shadowBlur: 4,
+                                        fallbackBuilder: (_) => const Icon(
+                                          Icons.sports_esports_rounded,
+                                          color: SolaterraColors.forestGreen,
+                                          size: 22,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: SolaterraColors.forestGreen
+                                                .withValues(alpha: 0.10),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: const Text(
+                                            'FEATURED EXPERIENCE',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  SolaterraTheme.fontFamily,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.5,
+                                              color:
+                                                  SolaterraColors.forestGreen,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'SOLAFARM',
+                                    style: SolaterraTheme.heading(
+                                      size: isWide ? 24 : 21,
+                                      color: SolaterraColors.forestGreen,
+                                    ).copyWith(
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Virtual Farming & Edukasi Interaktif',
+                                    style: SolaterraTheme.body(
+                                      size: isWide ? 14 : 13,
+                                      color: SolaterraColors.charcoal
+                                          .withValues(alpha: 0.82),
+                                    ).copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF1B5E3A),
+                                          Color(0xFF2E8B57),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: SolaterraColors.forestGreen
+                                              .withValues(alpha: 0.28),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 5),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            'Jelajahi SOLAFARM',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  SolaterraTheme.fontFamily,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(width: 6),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 15,
+                                          color: Colors.white,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            // Ilustrasi virtual farming berukuran besar tanpa kotak putih, dengan bayangan mengikuti bentuk logo
+                            SizedBox(
+                              width: illustrationSize,
+                              height: illustrationSize,
+                              child: SolaterraShapedLogo(
+                                assetPath: SolaterraAssets.featureSolafarm,
+                                width: illustrationSize,
+                                height: illustrationSize,
+                                shadowColor: const Color(0xFF3E7A38),
+                                shadowOpacity: 0.30,
+                                shadowBlur: 7,
+                                shadowOffset: const Offset(0, 5),
+                                fallbackBuilder: (_) => const Icon(
+                                  Icons.agriculture_rounded,
+                                  size: 56,
+                                  color: SolaterraColors.forestGreen,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         );
       },
     );
   }
 }
 
-class _FeaturedHighlightCard extends StatelessWidget {
-  final Key cardKey;
-  final String title;
-  final String subtitle;
-  final String ctaLabel;
-  final String imageAsset;
-  final List<Color> gradientColors;
-  final Color borderColor;
-  final Color accentColor;
+// =============================
+// FLOATING AI ASSISTANT (SOLALY)
+// =============================
+
+class SolalyFloatingAssistant extends StatefulWidget {
   final VoidCallback onTap;
 
-  const _FeaturedHighlightCard({
-    required this.cardKey,
-    required this.title,
-    required this.subtitle,
-    required this.ctaLabel,
-    required this.imageAsset,
-    required this.gradientColors,
-    required this.borderColor,
-    required this.accentColor,
+  const SolalyFloatingAssistant({
+    super.key,
     required this.onTap,
   });
 
   @override
+  State<SolalyFloatingAssistant> createState() =>
+      _SolalyFloatingAssistantState();
+}
+
+class _SolalyFloatingAssistantState extends State<SolalyFloatingAssistant>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _floatController;
+  Animation<double>? _floatOffset;
+
+  @override
+  void initState() {
+    super.initState();
+    final bindingName = WidgetsBinding.instance.runtimeType.toString();
+    final isAutomatedTest = bindingName.contains('TestWidgetsFlutterBinding');
+    if (!isAutomatedTest) {
+      final controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 2400),
+      )..repeat(reverse: true);
+      _floatController = controller;
+      _floatOffset = Tween<double>(begin: 0, end: -5).animate(
+        CurvedAnimation(parent: controller, curve: Curves.easeInOutSine),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _floatController?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: SolaterraColors.charcoal.withValues(alpha: 0.045),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+    final content = Tooltip(
+      message: 'Tanya SOLALY',
+      child: SolaterraInteractiveMotion(
+        onTap: widget.onTap,
+        hoverScale: 1.05,
+        pressScale: 0.94,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                Color(0xFFEDE7FF), // Lavender
+                Color(0xFFD9C7FF), // Purple
+                Color(0xFFD6FAEA), // Mint
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.95),
+              width: 1.6,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF7C3AED).withValues(alpha: 0.24),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+              BoxShadow(
+                color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: cardKey,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('home_solaly_fab'),
+              borderRadius: BorderRadius.circular(999),
+              onTap: widget.onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(7, 7, 13, 7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Image.asset(
-                        imageAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Icon(
-                          Icons.spa_rounded,
-                          color: accentColor,
-                          size: 24,
-                        ),
+                    SolaterraShapedLogo(
+                      assetPath: SolaterraAssets.featureSolaly,
+                      width: 38,
+                      height: 38,
+                      shadowColor: const Color(0xFF4C1D95),
+                      shadowOpacity: 0.28,
+                      shadowBlur: 4.5,
+                      fallbackBuilder: (_) => const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 20,
+                        color: Color(0xFF6D28D9),
                       ),
                     ),
-                    const Spacer(),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 16,
-                        color: accentColor,
-                      ),
+                    const SizedBox(width: 8),
+                    const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'SOLALY',
+                          style: TextStyle(
+                            fontFamily: SolaterraTheme.fontFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF4C1D95),
+                            height: 1.05,
+                          ),
+                        ),
+                        Text(
+                          'AI Asisten',
+                          style: TextStyle(
+                            fontFamily: SolaterraTheme.fontFamily,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F766E),
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SolaterraTheme.cardTitle(
-                    size: 15,
-                    color: accentColor,
-                  ).copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: SolaterraTheme.caption(
-                    size: 11.5,
-                    color: SolaterraColors.charcoal.withValues(alpha: 0.78),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentColor,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    ctaLabel,
-                    style: const TextStyle(
-                      fontFamily: SolaterraTheme.fontFamily,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ),
+    );
+
+    final anim = _floatOffset;
+    if (anim == null) return content;
+
+    return AnimatedBuilder(
+      animation: anim,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, anim.value),
+        child: child,
+      ),
+      child: content,
     );
   }
 }
@@ -655,11 +861,14 @@ class HomeFeaturedCommoditiesStrip extends StatelessWidget {
                                   color: pastelBg,
                                   borderRadius: BorderRadius.circular(16),
                                 ),
-                                padding: const EdgeInsets.all(6),
-                                child: Image.asset(
-                                  illustrationPath,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, _, _) => CropPhotoWidget(
+                                padding: const EdgeInsets.all(4),
+                                child: SolaterraShapedLogo(
+                                  assetPath: illustrationPath,
+                                  shadowColor: crop.accentColor,
+                                  shadowOpacity: 0.24,
+                                  shadowBlur: 4.5,
+                                  shadowOffset: const Offset(0, 3),
+                                  fallbackBuilder: (_) => CropPhotoWidget(
                                     profile: crop,
                                     fit: BoxFit.cover,
                                     borderRadius: BorderRadius.circular(12),

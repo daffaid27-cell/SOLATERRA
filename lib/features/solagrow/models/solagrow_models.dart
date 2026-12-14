@@ -53,6 +53,141 @@ class SolagrowGrowthEntry {
   }
 }
 
+/// Hasil analisis AI untuk satu entri **Smart Photo Journal** pada SOLAGROW.
+class SolagrowAiJournalAnalysis {
+  final bool isPhotoSufficient;
+  final String visualCondition;
+  final String growthObservation;
+  final String plantPartsObservation;
+  final String stressOrIssueIndication;
+  final String comparisonWithPrevious;
+  final List<String> careRecommendations;
+  final String growthStatus; // 'baik' | 'perlu_perhatian' | 'tidak_dapat_dinilai'
+  final String confidenceLevel; // 'tinggi' | 'sedang' | 'rendah'
+  final List<String> limitations;
+  final String disclaimer;
+
+  const SolagrowAiJournalAnalysis({
+    required this.isPhotoSufficient,
+    required this.visualCondition,
+    required this.growthObservation,
+    required this.plantPartsObservation,
+    required this.stressOrIssueIndication,
+    required this.comparisonWithPrevious,
+    required this.careRecommendations,
+    required this.growthStatus,
+    required this.confidenceLevel,
+    required this.limitations,
+    required this.disclaimer,
+  });
+
+  String get growthStatusLabel {
+    switch (growthStatus) {
+      case 'baik':
+        return 'Kondisi Baik';
+      case 'perlu_perhatian':
+        return 'Perlu Perhatian';
+      default:
+        return 'Belum Dapat Dinilai';
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+        'isPhotoSufficient': isPhotoSufficient,
+        'visualCondition': visualCondition,
+        'growthObservation': growthObservation,
+        'plantPartsObservation': plantPartsObservation,
+        'stressOrIssueIndication': stressOrIssueIndication,
+        'comparisonWithPrevious': comparisonWithPrevious,
+        'careRecommendations': careRecommendations,
+        'growthStatus': growthStatus,
+        'confidenceLevel': confidenceLevel,
+        'limitations': limitations,
+        'disclaimer': disclaimer,
+      };
+
+  factory SolagrowAiJournalAnalysis.fromJson(Map<String, dynamic> json) {
+    List<String> parseList(dynamic raw) {
+      if (raw is! List) return const [];
+      return raw
+          .map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    return SolagrowAiJournalAnalysis(
+      isPhotoSufficient: json['isPhotoSufficient'] != false,
+      visualCondition: json['visualCondition']?.toString() ?? '',
+      growthObservation: json['growthObservation']?.toString() ?? '',
+      plantPartsObservation: json['plantPartsObservation']?.toString() ?? '',
+      stressOrIssueIndication:
+          json['stressOrIssueIndication']?.toString() ?? '',
+      comparisonWithPrevious: json['comparisonWithPrevious']?.toString() ?? '',
+      careRecommendations: parseList(json['careRecommendations']),
+      growthStatus: json['growthStatus']?.toString() ?? 'baik',
+      confidenceLevel: json['confidenceLevel']?.toString() ?? 'sedang',
+      limitations: parseList(json['limitations']),
+      disclaimer: json['disclaimer']?.toString() ?? '',
+    );
+  }
+}
+
+/// Satu entri foto harian pada **Smart Photo Journal** SOLAGROW.
+class SolagrowPhotoJournalEntry {
+  static int _seq = 0;
+
+  final String id;
+  final DateTime recordedAt;
+  final String localImagePath;
+  final String? cloudPhotoPath;
+  final String optionalNote;
+  final SolagrowAiJournalAnalysis? aiAnalysis;
+
+  const SolagrowPhotoJournalEntry({
+    required this.id,
+    required this.recordedAt,
+    this.localImagePath = '',
+    this.cloudPhotoPath,
+    this.optionalNote = '',
+    this.aiAnalysis,
+  });
+
+  static String generateId() {
+    _seq++;
+    return 'grow_journal_${DateTime.now().microsecondsSinceEpoch}_$_seq';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'recordedAt': recordedAt.toIso8601String(),
+        if (localImagePath.isNotEmpty) 'localImagePath': localImagePath,
+        if (cloudPhotoPath != null && cloudPhotoPath!.isNotEmpty)
+          'cloudPhotoPath': cloudPhotoPath,
+        if (optionalNote.isNotEmpty) 'optionalNote': optionalNote,
+        if (aiAnalysis != null) 'aiAnalysis': aiAnalysis!.toJson(),
+      };
+
+  factory SolagrowPhotoJournalEntry.fromJson(Map<String, dynamic> json) {
+    final rawAi = json['aiAnalysis'];
+    return SolagrowPhotoJournalEntry(
+      id: (json['id'] ?? '').toString().trim().isNotEmpty
+          ? json['id'].toString().trim()
+          : generateId(),
+      recordedAt:
+          DateTime.tryParse(json['recordedAt']?.toString() ?? '') ??
+          DateTime.now(),
+      localImagePath: json['localImagePath']?.toString() ?? '',
+      cloudPhotoPath: json['cloudPhotoPath']?.toString(),
+      optionalNote: json['optionalNote']?.toString() ?? '',
+      aiAnalysis: rawAi is Map
+          ? SolagrowAiJournalAnalysis.fromJson(
+              rawAi.map((k, v) => MapEntry(k.toString(), v)),
+            )
+          : null,
+    );
+  }
+}
+
 /// Model tanaman yang dipantau pada SOLAGROW (`solagrow_records`).
 ///
 /// Memiliki [id] persisten yang stabil meskipun nama tanaman, komoditas, atau
@@ -71,6 +206,7 @@ class SolagrowPlantRecord {
   final String? planTitle;
   final int wateringIntervalDays;
   final DateTime? lastWateredAt;
+  final List<SolagrowPhotoJournalEntry> photoJournal;
 
   const SolagrowPlantRecord({
     this.id = '',
@@ -84,6 +220,7 @@ class SolagrowPlantRecord {
     this.planTitle,
     this.wateringIntervalDays = 1,
     this.lastWateredAt,
+    this.photoJournal = const [],
   });
 
   static String generateId() {
@@ -138,6 +275,7 @@ class SolagrowPlantRecord {
     String? planTitle,
     int? wateringIntervalDays,
     DateTime? lastWateredAt,
+    List<SolagrowPhotoJournalEntry>? photoJournal,
   }) {
     return SolagrowPlantRecord(
       id: id ?? this.id,
@@ -151,6 +289,7 @@ class SolagrowPlantRecord {
       planTitle: clearPlan ? null : (planTitle ?? this.planTitle),
       wateringIntervalDays: wateringIntervalDays ?? this.wateringIntervalDays,
       lastWateredAt: lastWateredAt ?? this.lastWateredAt,
+      photoJournal: photoJournal ?? this.photoJournal,
     );
   }
 
@@ -168,6 +307,8 @@ class SolagrowPlantRecord {
       'wateringIntervalDays': wateringIntervalDays,
       if (lastWateredAt != null)
         'lastWateredAt': lastWateredAt!.toIso8601String(),
+      if (photoJournal.isNotEmpty)
+        'photoJournal': photoJournal.map((e) => e.toJson()).toList(),
     };
   }
 
@@ -185,6 +326,20 @@ class SolagrowPlantRecord {
         } else if (item is Map) {
           historyList.add(
             SolagrowGrowthEntry.fromJson(
+              item.map((k, v) => MapEntry(k.toString(), v)),
+            ),
+          );
+        }
+      }
+    }
+
+    final rawJournal = json['photoJournal'];
+    final journalList = <SolagrowPhotoJournalEntry>[];
+    if (rawJournal is List) {
+      for (final item in rawJournal) {
+        if (item is Map) {
+          journalList.add(
+            SolagrowPhotoJournalEntry.fromJson(
               item.map((k, v) => MapEntry(k.toString(), v)),
             ),
           );
@@ -210,6 +365,7 @@ class SolagrowPlantRecord {
       lastWateredAt: json['lastWateredAt'] != null
           ? DateTime.tryParse(json['lastWateredAt'].toString())
           : null,
+      photoJournal: journalList,
     );
   }
 }

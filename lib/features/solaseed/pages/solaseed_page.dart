@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_record.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_result.dart';
@@ -218,21 +219,38 @@ class _SolaseedPageState extends State<SolaseedPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solaseed);
     return Scaffold(
-      backgroundColor: SeedUiTokens.botanicalCream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: SeedUiTokens.botanicalCream,
-        foregroundColor: SeedUiTokens.forestGreen,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
         elevation: 0,
-        title: const Text(
-          'SOLASEED',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: SeedUiTokens.forestGreen,
-          ),
+        title: Row(
+          children: [
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 28,
+              height: 28,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'SOLASEED',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: palette.primary,
+              ),
+            ),
+          ],
         ),
       ),
-      body: AnimatedBuilder(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
           final active = _controller.activeRecord;
@@ -264,6 +282,8 @@ class _SolaseedPageState extends State<SolaseedPage> {
           );
         },
       ),
+      ),
+      ),
     );
   }
 
@@ -272,7 +292,7 @@ class _SolaseedPageState extends State<SolaseedPage> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF24543A), Color(0xFF3A7352)],
+          colors: [Color(0xFF7C3AED), Color(0xFFEA580C)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

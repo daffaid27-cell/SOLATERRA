@@ -506,11 +506,8 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // 3. Regresi SOLAHARVEST
-      await _scrollToAndTap(tester, find.text('SOLAHARVEST'));
-      expect(find.byType(SolaharvestPage), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      // 3. Pastikan SOLAHARVEST tidak tampil sebagai modul di Budidaya
+      expect(find.text('SOLAHARVEST'), findsNothing);
 
       // 4. Regresi SOLAGROW (siapkan stub plugin notifikasi lokal untuk headless test)
       AndroidFlutterLocalNotificationsPlugin.registerWith();
@@ -528,6 +525,8 @@ void main() {
         -220,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('SOLAGROW'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('SOLAGROW'));
       await tester.pumpAndSettle();
       expect(pushedRoutes.length, greaterThan(routesBeforeSolagrow));

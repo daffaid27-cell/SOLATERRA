@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/solainsight/services/dashboard_controller.dart';
 import 'package:solaterra/features/solainsight/widgets/insight_activity_section.dart';
 import 'package:solaterra/features/solainsight/widgets/insight_growth_chart_card.dart';
@@ -60,21 +61,38 @@ class _SolainsightPageState extends State<SolainsightPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solainsight);
     return Scaffold(
-      backgroundColor: InsightUiTokens.botanicalCream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: InsightUiTokens.botanicalCream,
-        foregroundColor: InsightUiTokens.forestGreen,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
         elevation: 0,
-        title: const Text(
-          'SOLAINSIGHT',
-          style: TextStyle(
-            color: InsightUiTokens.forestGreen,
-            fontWeight: FontWeight.bold,
-          ),
+        title: Row(
+          children: [
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 28,
+              height: 28,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'SOLAINSIGHT',
+              style: TextStyle(
+                color: palette.primary,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
         ),
       ),
-      body: AnimatedBuilder(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
           final snapshot = _controller.snapshot;
@@ -156,6 +174,8 @@ class _SolainsightPageState extends State<SolainsightPage> {
             ),
           );
         },
+      ),
+      ),
       ),
     );
   }

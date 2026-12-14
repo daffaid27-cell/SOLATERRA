@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/solafarm/data/solafarm_catalog.dart';
 import 'package:solaterra/features/solafarm/models/solafarm_models.dart';
 import 'package:solaterra/features/solafarm/services/solafarm_controller.dart';
@@ -24,7 +25,7 @@ class SolaFarmPage extends StatefulWidget {
 }
 
 class _SolaFarmPageState extends State<SolaFarmPage> {
-  static const Color _forestGreen = Color(0xFF1B4D2E);
+  static const Color _forestGreen = Color(0xFFD97706);
   static const Color _cream = Color(0xFFFFFFFF);
   static const Color _soilBrown = Color(0xFF8B5E3C);
 
@@ -154,57 +155,82 @@ class _SolaFarmPageState extends State<SolaFarmPage> {
       animation: _controller,
       builder: (context, _) {
         final state = _controller.state;
+        final palette = SolaterraModulePalette.of(SolaterraModuleId.solafarm);
 
         return Scaffold(
-          backgroundColor: _cream,
+          extendBodyBehindAppBar: true,
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
-            backgroundColor: _cream,
-            foregroundColor: _forestGreen,
+            backgroundColor: Colors.transparent,
+            foregroundColor: palette.primary,
             elevation: 0,
-            title: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            title: Row(
               children: [
-                Text(
-                  'SOLAFARM',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: _forestGreen,
-                  ),
+                SolaterraShapedLogo(
+                  assetPath: palette.assetPath,
+                  width: 30,
+                  height: 30,
+                  shadowColor: palette.primary,
+                  shadowOpacity: 0.24,
                 ),
-                Text(
-                  'Your Virtual Farming Journey',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black54,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'SOLAFARM',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: palette.primary,
+                        ),
+                      ),
+                      const Text(
+                        'Your Virtual Farming Journey',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          body: _controller.isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(color: _forestGreen),
-                )
-              : Column(
-                  children: [
-                    _buildResourceStrip(state),
-                    const SizedBox(height: 8),
-                    _buildSectionTabs(),
-                    const SizedBox(height: 6),
-                    Expanded(
-                      child: switch (_selectedSection) {
-                        0 => _buildMyFarmTab(state),
-                        1 => _buildLearnTab(state),
-                        2 => _buildMissionsTab(),
-                        3 => _buildAchievementsTab(state),
-                        _ => _buildCommunityTab(),
-                      },
+          body: SolaterraGlassBackground(
+            palette: palette,
+            child: SafeArea(
+              child: _controller.isLoading
+                  ? Center(
+                      child: CircularProgressIndicator(color: palette.primary),
+                    )
+                  : Column(
+                      children: [
+                        _buildResourceStrip(state),
+                        const SizedBox(height: 8),
+                        _buildSectionTabs(),
+                        const SizedBox(height: 6),
+                        Expanded(
+                          child: switch (_selectedSection) {
+                            0 => _buildMyFarmTab(state),
+                            1 => _buildLearnTab(state),
+                            2 => _buildMissionsTab(),
+                            3 => _buildAchievementsTab(state),
+                            _ => _buildCommunityTab(),
+                          },
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+            ),
+          ),
         );
       },
     );
@@ -1354,7 +1380,7 @@ class _EducationMaterialReaderSheet extends StatefulWidget {
 
 class _EducationMaterialReaderSheetState
     extends State<_EducationMaterialReaderSheet> {
-  static const Color _forestGreen = Color(0xFF24543A);
+  static const Color _forestGreen = Color(0xFFD97706);
 
   final ScrollController _scrollController = ScrollController();
   late bool _isRead;
@@ -1688,7 +1714,7 @@ class _SolaFarmQuizDialog extends StatefulWidget {
 }
 
 class _SolaFarmQuizDialogState extends State<_SolaFarmQuizDialog> {
-  static const Color _forestGreen = Color(0xFF24543A);
+  static const Color _forestGreen = Color(0xFFD97706);
 
   int? _selectedIndex;
   SolaFarmActionFeedback? _result;

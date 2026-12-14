@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/solaclimate/models/climate_location.dart';
 import 'package:solaterra/features/solaclimate/services/climate_controller.dart';
 import 'package:solaterra/features/solaclimate/widgets/climate_alert_section.dart';
@@ -84,44 +85,67 @@ class _SolaclimatePageState extends State<SolaclimatePage>
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solaclimate);
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: ClimateUiTokens.botanicalCream,
+        extendBodyBehindAppBar: true,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
-          backgroundColor: ClimateUiTokens.botanicalCream,
-          foregroundColor: ClimateUiTokens.forestGreen,
+          backgroundColor: Colors.transparent,
+          foregroundColor: palette.primary,
           elevation: 0,
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          title: Row(
             children: [
-              Text(
-                'SOLACLIMATE',
-                style: TextStyle(
-                  color: ClimateUiTokens.forestGreen,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
+              SolaterraShapedLogo(
+                assetPath: palette.assetPath,
+                width: 28,
+                height: 28,
+                shadowColor: palette.primary,
+                shadowOpacity: 0.24,
               ),
-              Text(
-                'Asisten Informasi Iklim Budidaya',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SOLACLIMATE',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.primary,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const Text(
+                      'Asisten Informasi Iklim Budidaya',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          bottom: const TabBar(
-            labelColor: ClimateUiTokens.forestGreen,
+          bottom: TabBar(
+            labelColor: palette.primary,
             unselectedLabelColor: Colors.black54,
-            indicatorColor: ClimateUiTokens.forestGreen,
-            labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            tabs: [
+            indicatorColor: palette.primary,
+            labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            tabs: const [
               Tab(text: 'Cuaca & Alert'),
               Tab(text: 'Analisis & Saran'),
               Tab(text: 'Riwayat'),
             ],
           ),
         ),
-        body: AnimatedBuilder(
+        body: SolaterraGlassBackground(
+          palette: palette,
+          child: SafeArea(
+            child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
             final currentInsights = _controller.insights;
@@ -215,6 +239,8 @@ class _SolaclimatePageState extends State<SolaclimatePage>
               ],
             );
           },
+        ),
+        ),
         ),
       ),
     );

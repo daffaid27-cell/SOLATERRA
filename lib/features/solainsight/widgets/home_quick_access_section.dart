@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:solaterra/core/constants/solaterra_assets.dart';
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
 import 'package:solaterra/features/solainsight/widgets/insight_ui_tokens.dart';
 
@@ -14,6 +15,7 @@ class HomeModuleShortcut {
   final String? assetPath;
   final Color color;
   final Color? pastelBackground;
+  final List<Color>? gradientColors;
   final VoidCallback onTap;
   final int? stepNumber;
   final CultivationStageStatus? status;
@@ -26,6 +28,7 @@ class HomeModuleShortcut {
     this.assetPath,
     required this.color,
     this.pastelBackground,
+    this.gradientColors,
     required this.onTap,
     this.stepNumber,
     this.status,
@@ -134,7 +137,10 @@ class HomeQuickAccessSection extends StatelessWidget {
                       if (c > 0) const SizedBox(width: 8),
                       Expanded(
                         child: c < rows[r].length
-                            ? _ShortcutTile(shortcut: rows[r][c])
+                            ? _ShortcutTile(
+                                shortcut: rows[r][c],
+                                entranceIndex: r * columns + c,
+                              )
                             : const SizedBox.shrink(),
                       ),
                     ],
@@ -184,19 +190,18 @@ class _NextStageQuickBanner extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: stage.id.color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.asset(
-                  SolaterraAssets.forStage(stage.id),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      Icon(stage.id.icon, color: stage.id.color, size: 20),
+              SizedBox(
+                width: 46,
+                height: 46,
+                child: SolaterraShapedLogo(
+                  assetPath: SolaterraAssets.forStage(stage.id),
+                  width: 46,
+                  height: 46,
+                  shadowColor: stage.id.color,
+                  shadowOpacity: 0.24,
+                  shadowBlur: 4,
+                  fallbackBuilder: (_) =>
+                      Icon(stage.id.icon, color: stage.id.color, size: 22),
                 ),
               ),
               const SizedBox(width: 10),
@@ -276,8 +281,12 @@ class _NextStageQuickBanner extends StatelessWidget {
 
 class _ShortcutTile extends StatelessWidget {
   final HomeModuleShortcut shortcut;
+  final int entranceIndex;
 
-  const _ShortcutTile({required this.shortcut});
+  const _ShortcutTile({
+    required this.shortcut,
+    this.entranceIndex = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -286,120 +295,165 @@ class _ShortcutTile extends StatelessWidget {
 
     final tileBg =
         shortcut.pastelBackground ?? shortcut.color.withValues(alpha: 0.08);
+    final gradient = shortcut.gradientColors ??
+        [
+          tileBg,
+          Color.lerp(tileBg, Colors.white, 0.45)!,
+        ];
 
-    return Material(
-      color: tileBg,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        key: shortcut.tileKey,
-        borderRadius: BorderRadius.circular(20),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: Duration(
+        milliseconds: (220 + (entranceIndex * 35)).clamp(220, 400),
+      ),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 10),
+          child: child,
+        ),
+      ),
+      child: SolaterraInteractiveMotion(
         onTap: shortcut.onTap,
+        borderRadius: BorderRadius.circular(22),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              colors: gradient,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: shortcut.status == CultivationStageStatus.needsAttention
                   ? const Color(0xFFC62828).withValues(alpha: 0.35)
-                  : shortcut.color.withValues(alpha: 0.16),
+                  : shortcut.color.withValues(alpha: 0.22),
+              width: 1.1,
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    height: 48,
-                    width: 48,
-                    decoration: BoxDecoration(
-                      color: shortcut.color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: shortcut.assetPath != null
-                        ? Image.asset(
-                            shortcut.assetPath!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Icon(
-                              shortcut.icon,
-                              color: shortcut.color,
-                              size: 22,
-                            ),
-                          )
-                        : Icon(shortcut.icon, color: shortcut.color, size: 22),
-                  ),
-                  if (shortcut.stepNumber != null)
-                    Positioned(
-                      top: -5,
-                      left: -6,
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: isDone
-                              ? const Color(0xFF1B7F46)
-                              : InsightUiTokens.forestGreen,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: isDone
-                            ? const Icon(
-                                Icons.check_rounded,
-                                size: 11,
-                                color: Colors.white,
-                              )
-                            : Text(
-                                '${shortcut.stepNumber}',
-                                style: const TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                      ),
-                    ),
-                  if (statusColor != null &&
-                      shortcut.status == CultivationStageStatus.needsAttention)
-                    Positioned(
-                      top: -3,
-                      right: -4,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: statusColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                shortcut.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.bold,
-                  color: InsightUiTokens.forestGreen,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                shortcut.caption,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  color: Colors.black54,
-                ),
+            boxShadow: [
+              BoxShadow(
+                color: shortcut.color.withValues(alpha: 0.10),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
             ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
+            child: InkWell(
+              key: shortcut.tileKey,
+              borderRadius: BorderRadius.circular(22),
+              onTap: shortcut.onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        SizedBox(
+                          height: 56,
+                          width: 56,
+                          child: shortcut.assetPath != null
+                              ? SolaterraShapedLogo(
+                                  assetPath: shortcut.assetPath!,
+                                  width: 56,
+                                  height: 56,
+                                  shadowColor: shortcut.color,
+                                  shadowOpacity: 0.26,
+                                  shadowBlur: 4.5,
+                                  shadowOffset: const Offset(0, 3),
+                                  fallbackBuilder: (_) => Icon(
+                                    shortcut.icon,
+                                    color: shortcut.color,
+                                    size: 26,
+                                  ),
+                                )
+                              : Icon(
+                                  shortcut.icon,
+                                  color: shortcut.color,
+                                  size: 26,
+                                ),
+                        ),
+                        if (shortcut.stepNumber != null)
+                          Positioned(
+                            top: -5,
+                            left: -6,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: isDone
+                                    ? const Color(0xFF1B7F46)
+                                    : InsightUiTokens.forestGreen,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: isDone
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      size: 11,
+                                      color: Colors.white,
+                                    )
+                                  : Text(
+                                      '${shortcut.stepNumber}',
+                                      style: const TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        if (statusColor != null &&
+                            shortcut.status ==
+                                CultivationStageStatus.needsAttention)
+                          Positioned(
+                            top: -3,
+                            right: -4,
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: statusColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      shortcut.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: shortcut.color,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      shortcut.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.black.withValues(alpha: 0.62),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

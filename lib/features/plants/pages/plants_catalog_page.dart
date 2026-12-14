@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/plants/pages/plant_detail_page.dart';
@@ -29,8 +30,7 @@ class PlantsCatalogPage extends StatefulWidget {
 }
 
 class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
-  static const Color _forestGreen = Color(0xFF1B4D2E);
-  static const Color _cream = Color(0xFFFFFFFF);
+  static const Color _forestGreen = Color(0xFFD84355);
 
   String _searchQuery = '';
   Map<SpaceCropId, SolagrowPlantRecord> _latestPlantByCrop = const {};
@@ -74,8 +74,8 @@ class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
   Future<void> _openDetail(SolaterraCropProfile profile) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => SolaterraPlantDetailPage(
+      buildSolaterraPageRoute(
+        SolaterraPlantDetailPage(
           cropId: profile.cropId,
           stagePageBuilder: widget.stagePageBuilder,
           growStorageService: widget.growStorageService,
@@ -89,10 +89,13 @@ class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
   @override
   Widget build(BuildContext context) {
     final crops = _filteredCrops;
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solacare);
 
     return Scaffold(
-      backgroundColor: _cream,
-      body: SafeArea(
+      backgroundColor: Colors.transparent,
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
         child: RefreshIndicator(
           color: _forestGreen,
           onRefresh: _loadGrowData,
@@ -191,6 +194,7 @@ class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -207,158 +211,167 @@ class _PlantsCatalogPageState extends State<PlantsCatalogPage> {
     );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Material(
-        color: crop.tintColor,
-        borderRadius: BorderRadius.circular(24),
+        color: crop.heroColor,
+        borderRadius: BorderRadius.circular(26),
         clipBehavior: Clip.antiAlias,
+        elevation: 2,
+        shadowColor: crop.heroColor.withValues(alpha: 0.35),
         child: InkWell(
           key: Key('plant_catalog_card_${crop.cropId.name}'),
           onTap: () => _openDetail(crop),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: crop.accentColor.withValues(alpha: 0.24),
-                width: 1.2,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Area panggung ilustrasi 3D dengan skala pertumbuhan proporsional.
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        crop.tintColor,
-                        Colors.white.withValues(alpha: 0.85),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                  ),
-                  child: PlantGrowthVisualizer3D(
-                    profile: crop,
-                    actualHeightCm: actualHeight,
-                    stageHeight: 162,
-                    showRuler: true,
-                    showHeightBadge: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Panggung vibrant colourful-minimalist dengan 3D tanaman melayang + bayangan.
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      crop.heroColor,
+                      Color.lerp(crop.heroColor, Colors.black, 0.08)!,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                 ),
-                // Informasi komoditas & status aktual.
-                Container(
-                  width: double.infinity,
+                child: PlantGrowthVisualizer3D(
+                  profile: crop,
+                  actualHeightCm: actualHeight,
+                  stageHeight: 168,
+                  showRuler: true,
+                  showHeightBadge: true,
+                  onVibrantBackground: true,
+                ),
+              ),
+              // Sheet putih minimalis di bawah panggung warna.
+              Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
                   color: Colors.white,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  crop.displayName,
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: crop.accentColor,
-                                  ),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(22),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                crop.displayName,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: _forestGreen,
                                 ),
-                                Text(
-                                  crop.scientificName,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontStyle: FontStyle.italic,
-                                    color: Colors.black54,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: crop.tintColor,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              growRecord != null
-                                  ? '${growRecord.ageDays} HST'
-                                  : crop.harvestWindowLabel,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: crop.accentColor,
                               ),
-                            ),
+                              Text(
+                                crop.scientificName,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontStyle: FontStyle.italic,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        crop.tagline,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Colors.black87,
-                          height: 1.35,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              growRecord != null
-                                  ? 'Fase visual: $visualStage'
-                                  : 'Belum dipantau di SOLAGROW',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: growRecord != null
-                                    ? _forestGreen
-                                    : Colors.black45,
-                              ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: crop.heroColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            growRecord != null
+                                ? '${growRecord.ageDays} HST'
+                                : crop.harvestWindowLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: crop.accentColor,
                             ),
                           ),
-                          Row(
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      crop.tagline,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.black87,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            growRecord != null
+                                ? 'Fase visual: $visualStage'
+                                : 'Belum dipantau di SOLAGROW',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: growRecord != null
+                                  ? _forestGreen
+                                  : Colors.black45,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: crop.heroColor,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 'Detail',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: crop.accentColor,
+                                  color: Colors.white,
                                 ),
                               ),
-                              const SizedBox(width: 2),
+                              SizedBox(width: 3),
                               Icon(
                                 Icons.arrow_forward_rounded,
-                                size: 15,
-                                color: crop.accentColor,
+                                size: 13,
+                                color: Colors.white,
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

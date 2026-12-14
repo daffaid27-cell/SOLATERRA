@@ -169,31 +169,63 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final tabs = <Widget>[
+      HomePage(
+        controller: _dashboardController,
+        authAccount: widget.authAccount,
+        onOpenPlantsTab: () => _selectTab(1),
+        onOpenCultivationTab: () => _selectTab(2),
+        onOpenInsightTab: () => _selectTab(3),
+        onOpenProfileTab: () => _selectTab(4),
+      ),
+      const PlantsPage(),
+      CultivationPage(
+        onOpenInsightTab: () => _selectTab(3),
+      ),
+      InsightPage(
+        controller: _dashboardController,
+        isActive: selectedIndex == 3,
+      ),
+      ProfilePage(
+        authAccount: widget.authAccount,
+        onLogout: widget.onLogout,
+      ),
+    ];
+
     return Scaffold(
       extendBody: true,
       backgroundColor: SolaterraColors.white,
-      body: IndexedStack(
-        index: selectedIndex,
+      body: Stack(
         children: [
-          HomePage(
-            controller: _dashboardController,
-            authAccount: widget.authAccount,
-            onOpenPlantsTab: () => _selectTab(1),
-            onOpenCultivationTab: () => _selectTab(2),
-            onOpenInsightTab: () => _selectTab(3),
-            onOpenProfileTab: () => _selectTab(4),
+          IndexedStack(
+            index: selectedIndex,
+            children: List.generate(tabs.length, (index) {
+              final isActive = index == selectedIndex;
+              return AnimatedOpacity(
+                opacity: isActive ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: tabs[index],
+              );
+            }),
           ),
-          const PlantsPage(),
-          CultivationPage(
-            onOpenInsightTab: () => _selectTab(3),
-          ),
-          InsightPage(
-            controller: _dashboardController,
-            isActive: selectedIndex == 3,
-          ),
-          ProfilePage(
-            authAccount: widget.authAccount,
-            onLogout: widget.onLogout,
+          // Floating SOLALY AI Assistant di kanan bawah di atas bottom nav
+          Positioned(
+            right: 16,
+            bottom: 92,
+            child: SafeArea(
+              top: false,
+              child: SolalyFloatingAssistant(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    buildSolaterraPageRoute(const SolalyPage()),
+                  ).then((_) {
+                    if (mounted) _dashboardController.refresh();
+                  });
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -239,10 +271,8 @@ class _HomePageState extends State<HomePage> {
   final CultivationFlowEvaluator _flowEvaluator =
       const CultivationFlowEvaluator();
   final TextEditingController _searchController = TextEditingController();
-  final PageController _heroController = PageController();
   CultivationContext _activeContext = const CultivationContext();
   String _searchQuery = '';
-  int _heroIndex = 0;
 
   @override
   void initState() {
@@ -265,7 +295,6 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _searchController.dispose();
-    _heroController.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
@@ -275,7 +304,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openModuleAndRefresh(Widget page) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => page),
+      buildSolaterraPageRoute(page),
     );
     if (!mounted) return;
     await Future.wait([
@@ -287,8 +316,8 @@ class _HomePageState extends State<HomePage> {
   void _openPlantProfile(SolaterraCropProfile profile) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => SolaterraPlantDetailPage(
+      buildSolaterraPageRoute(
+        SolaterraPlantDetailPage(
           cropId: profile.cropId,
           stagePageBuilder: buildSolaterraStagePage,
         ),
@@ -317,22 +346,74 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Color _accentForStage(CultivationStageId stage) {
+    switch (stage) {
+      case CultivationStageId.solaspace:
+        return const Color(0xFF1E8E5A); // Hijau + Kuning
+      case CultivationStageId.solasoil:
+        return const Color(0xFF8D481C); // Coklat + Hijau + Kuning
+      case CultivationStageId.solaseed:
+        return const Color(0xFF7C3AED); // Ungu + Oranye/Kuning
+      case CultivationStageId.solagrow:
+        return const Color(0xFF2E9E47); // Hijau + Kuning/Oranye + Coklat
+      case CultivationStageId.solaclimate:
+        return const Color(0xFF7C3AED); // Ungu + Kuning
+      case CultivationStageId.solacare:
+        return const Color(0xFFD9383A); // Hijau + Merah
+      case CultivationStageId.solaharvest:
+        return const Color(0xFFD97706); // Amber
+    }
+  }
+
   Color _pastelForStage(CultivationStageId stage) {
     switch (stage) {
       case CultivationStageId.solaspace:
-        return const Color(0xFFECF7EF);
-      case CultivationStageId.solacare:
-        return const Color(0xFFFDEEEF);
-      case CultivationStageId.solaseed:
-        return const Color(0xFFF3EEFA);
+        return const Color(0xFFE7F7E8);
       case CultivationStageId.solasoil:
-        return const Color(0xFFF8F1E7);
-      case CultivationStageId.solaclimate:
-        return const Color(0xFFEDF5FE);
+        return const Color(0xFFF6EBE1);
+      case CultivationStageId.solaseed:
+        return const Color(0xFFF3ECFF);
       case CultivationStageId.solagrow:
-        return const Color(0xFFF1F8E9);
+        return const Color(0xFFE8F9E8);
+      case CultivationStageId.solaclimate:
+        return const Color(0xFFF2EBFF);
+      case CultivationStageId.solacare:
+        return const Color(0xFFE9F8EA);
       case CultivationStageId.solaharvest:
         return const Color(0xFFFEF6E6);
+    }
+  }
+
+  List<Color> _gradientForStage(CultivationStageId stage) {
+    switch (stage) {
+      case CultivationStageId.solaspace:
+        // Hijau & Kuning
+        return const [Color(0xFFE4F7E6), Color(0xFFFFF4D8)];
+      case CultivationStageId.solasoil:
+        // Coklat, Hijau & Kuning
+        return const [
+          Color(0xFFF5E7DA),
+          Color(0xFFFFF5DB),
+          Color(0xFFE9F7E4),
+        ];
+      case CultivationStageId.solaseed:
+        // Ungu, Oranye & Kuning
+        return const [Color(0xFFF2EAFF), Color(0xFFFFF2DC)];
+      case CultivationStageId.solagrow:
+        // Hijau, Oranye/Kuning & Coklat
+        return const [
+          Color(0xFFE6F8E6),
+          Color(0xFFFFF2DB),
+          Color(0xFFF4E6DA),
+        ];
+      case CultivationStageId.solaclimate:
+        // Ungu & Kuning
+        return const [Color(0xFFF2EAFF), Color(0xFFFFF6D6)];
+      case CultivationStageId.solacare:
+        // Hijau & Merah
+        return const [Color(0xFFE8F7E9), Color(0xFFFFE8E8)];
+      case CultivationStageId.solaharvest:
+        return const [Color(0xFFFEF4DC), Color(0xFFFFFBF0)];
     }
   }
 
@@ -387,8 +468,10 @@ class _HomePageState extends State<HomePage> {
           }).toList(growable: false);
 
     return Scaffold(
-      backgroundColor: SolaterraColors.white,
-      body: SafeArea(
+      backgroundColor: Colors.transparent,
+      body: SolaterraGlassBackground(
+        palette: SolaterraModulePalette.of(SolaterraModuleId.solaly),
+        child: SafeArea(
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
@@ -402,11 +485,11 @@ class _HomePageState extends State<HomePage> {
             // rekap hasil & panen terintegrasi di SOLAINSIGHT).
             const orderedStages = <CultivationStageId>[
               CultivationStageId.solaspace,
-              CultivationStageId.solacare,
-              CultivationStageId.solaseed,
               CultivationStageId.solasoil,
-              CultivationStageId.solaclimate,
+              CultivationStageId.solaseed,
               CultivationStageId.solagrow,
+              CultivationStageId.solaclimate,
+              CultivationStageId.solacare,
             ];
 
             final allShortcuts = <HomeModuleShortcut>[
@@ -419,8 +502,9 @@ class _HomePageState extends State<HomePage> {
                     caption: stage.id.shortTitle,
                     icon: stage.id.icon,
                     assetPath: SolaterraAssets.forStage(stage.id),
-                    color: stage.id.color,
+                    color: _accentForStage(stage.id),
                     pastelBackground: _pastelForStage(stage.id),
+                    gradientColors: _gradientForStage(stage.id),
                     status: stage.status,
                     onTap: () => _openModuleAndRefresh(
                       buildSolaterraStagePage(stage.id),
@@ -433,8 +517,13 @@ class _HomePageState extends State<HomePage> {
                 caption: 'Analisis & Panen',
                 icon: Icons.insights_rounded,
                 assetPath: SolaterraAssets.featureSolainsight,
-                color: SolaterraColors.goldenYellow,
-                pastelBackground: const Color(0xFFFEF6E6),
+                color: const Color(0xFF7C3AED),
+                pastelBackground: const Color(0xFFECF8EB),
+                gradientColors: const [
+                  Color(0xFFECF8EB),
+                  Color(0xFFFFF4DE),
+                  Color(0xFFF3ECFF),
+                ],
                 onTap: _openInsightModule,
               ),
             ];
@@ -597,11 +686,19 @@ class _HomePageState extends State<HomePage> {
                         // SEARCH BAR
                         Container(
                           decoration: BoxDecoration(
-                            color: SolaterraColors.warmCream,
+                            color: Colors.white.withValues(alpha: 0.68),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: SolaterraColors.borderSoft,
+                              color: Colors.white.withValues(alpha: 0.90),
+                              width: 1.2,
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: TextField(
                             key: const Key('home_search_field'),
@@ -653,30 +750,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: 16),
 
-                        // 2. HERO BANNER CAROUSEL
-                        HomeHeroBannerCarousel(
-                          controller: _heroController,
-                          currentIndex: _heroIndex,
-                          onPageChanged: (idx) =>
-                              setState(() => _heroIndex = idx),
-                          onStartCultivation: () {
-                            if (widget.onOpenCultivationTab != null) {
-                              widget.onOpenCultivationTab!();
-                            } else {
-                              _openModuleAndRefresh(const SolaspacePage());
-                            }
-                          },
-                          onOpenCare: () =>
-                              _openModuleAndRefresh(const SolacarePage()),
-                          onOpenPlants: () {
-                            if (widget.onOpenPlantsTab != null) {
-                              widget.onOpenPlantsTab!();
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 3. WEATHER CARD
+                        // 2. WEATHER CARD
                         HomeWeatherSummaryCard(
                           latestWeather: snapshot.latestWeatherEntry,
                           onOpenClimate: () =>
@@ -699,12 +773,10 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: 18),
 
-                        // 5. KARTU FITUR UNGGULAN (SOLAFARM & SOLALY)
-                        HomeFeaturedDuoCards(
+                        // 5. FEATURED HERO CARD BESAR (SOLAFARM)
+                        HomeSolafarmHeroCard(
                           onOpenSolafarm: () =>
                               _openModuleAndRefresh(const SolaFarmPage()),
-                          onOpenSolaly: () =>
-                              _openModuleAndRefresh(const SolalyPage()),
                         ),
                         const SizedBox(height: 22),
 
@@ -738,6 +810,7 @@ class _HomePageState extends State<HomePage> {
             );
           },
         ),
+      ),
       ),
     );
   }

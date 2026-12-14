@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/auth/models/auth_account.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
@@ -31,8 +32,7 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  static const Color _forestGreen = Color(0xFF1B4D2E);
-  static const Color _bgColor = Color(0xFFFFFFFF);
+  static const Color _forestGreen = Color(0xFFB45309);
 
   final _formKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
@@ -230,10 +230,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
     final activeAvatarStoragePath =
         _isEditing ? _draftAvatarStoragePath : _profile.avatarStoragePath;
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solafarm);
 
     return Scaffold(
-      backgroundColor: _bgColor,
-      body: SafeArea(
+      backgroundColor: Colors.transparent,
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
         child: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(color: _forestGreen),
@@ -474,6 +477,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
+      ),
       ),
     );
   }

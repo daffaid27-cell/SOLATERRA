@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/solaly/services/solaly_controller.dart';
 import 'package:solaterra/features/solaly/services/solaly_voice_service.dart';
 import 'package:solaterra/features/solaly/widgets/solaly_chat_bubble.dart';
@@ -253,26 +254,47 @@ class _SolalyPageState extends State<SolalyPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solaly);
     return Scaffold(
-      backgroundColor: SolalyUiTokens.botanicalCream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        backgroundColor: SolalyUiTokens.forestGreen,
-        foregroundColor: Colors.white,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
+        elevation: 0,
+        title: Row(
           children: [
-            Text(
-              'SOLALY',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 17,
-                color: Colors.white,
-              ),
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 30,
+              height: 30,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
             ),
-            Text(
-              'Asisten Budidaya Solanaceae',
-              style: TextStyle(fontSize: 10.5, color: Colors.white70),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SOLALY',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 17,
+                      color: palette.primary,
+                    ),
+                  ),
+                  const Text(
+                    'Asisten Budidaya Solanaceae',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: Colors.black54),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -294,7 +316,10 @@ class _SolalyPageState extends State<SolalyPage> {
           ),
         ],
       ),
-      body: AnimatedBuilder(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
           final messages = _controller.messages;
@@ -350,6 +375,8 @@ class _SolalyPageState extends State<SolalyPage> {
             ],
           );
         },
+      ),
+      ),
       ),
     );
   }

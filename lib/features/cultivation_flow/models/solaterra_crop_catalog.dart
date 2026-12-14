@@ -32,6 +32,7 @@ class SolaterraCropProfile {
   final String assetPath;
   final Color accentColor;
   final Color tintColor;
+  final Color heroColor;
   final IconData icon;
   final String tagline;
   final String description;
@@ -48,6 +49,7 @@ class SolaterraCropProfile {
     required this.assetPath,
     required this.accentColor,
     required this.tintColor,
+    required this.heroColor,
     required this.icon,
     required this.tagline,
     required this.description,
@@ -99,6 +101,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/cabai_merah_besar.jpg',
       accentColor: Color(0xFFC62828),
       tintColor: Color(0xFFFDECEC),
+      heroColor: Color(0xFFEA5A52),
       icon: Icons.local_fire_department_rounded,
       tagline: 'Buah besar memanjang, sensitif genangan & kelembapan tinggi',
       description:
@@ -150,6 +153,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/cabai_rawit.jpg',
       accentColor: Color(0xFFD84315),
       tintColor: Color(0xFFFFEFE7),
+      heroColor: Color(0xFFF06E43),
       icon: Icons.whatshot_rounded,
       tagline: 'Tahan panen panjang dengan tajuk rimbun & produktif',
       description:
@@ -201,6 +205,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/tomat_determinate.jpg',
       accentColor: Color(0xFFE53935),
       tintColor: Color(0xFFFFEBEE),
+      heroColor: Color(0xFFF27067),
       icon: Icons.eco_rounded,
       tagline: 'Tipe semak kompak, pembuahan lebih serempak & hemat ruang',
       description:
@@ -252,6 +257,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/tomat_indeterminate.jpg',
       accentColor: Color(0xFFB71C1C),
       tintColor: Color(0xFFFCE4EC),
+      heroColor: Color(0xFFD94A56),
       icon: Icons.park_rounded,
       tagline: 'Tipe merambat tinggi dengan panen bertahap berkelanjutan',
       description:
@@ -303,6 +309,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/terong_ungu.jpg',
       accentColor: Color(0xFF6A1B9A),
       tintColor: Color(0xFFF3E5F5),
+      heroColor: Color(0xFF8364B3),
       icon: Icons.spa_rounded,
       tagline: 'Daun lebar adaptif suhu hangat dengan buah ungu mengilap',
       description:
@@ -354,6 +361,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/kentang_konsumsi.jpg',
       accentColor: Color(0xFF8D6E63),
       tintColor: Color(0xFFEFEBE9),
+      heroColor: Color(0xFFD69A52),
       icon: Icons.landscape_rounded,
       tagline: 'Komoditas umbi dataran sejuk yang butuh media gembur & pembumbunan',
       description:
@@ -405,6 +413,7 @@ class SolaterraCropCatalog {
       assetPath: 'assets/images/crops/paprika.jpg',
       accentColor: Color(0xFF2E7D32),
       tintColor: Color(0xFFE8F5E9),
+      heroColor: Color(0xFF69AE6D),
       icon: Icons.local_florist_rounded,
       tagline: 'Buah berdinding tebal, optimal di naungan/greenhouse terkendali',
       description:

@@ -1,16 +1,16 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-/// Token warna dan helper tampilan bersama untuk modul SOLACLIMATE.
+/// Token warna dan helper tampilan bersama untuk modul SOLACLIMATE (Ungu, Kuning, Biru Langit).
 class ClimateUiTokens {
   ClimateUiTokens._();
 
-  static const Color forestGreen = Color(0xFF24543A);
-  static const Color leafGreen = Color(0xFF79A95B);
-  static const Color tomatoRed = Color(0xFFD94B45);
-  static const Color potatoGold = Color(0xFFE6C77A);
-  static const Color botanicalCream = Color(0xFFF4F1E7);
-  static const Color slateBlue = Color(0xFF456478);
+  static const Color forestGreen = Color(0xFF7C3AED);
+  static const Color leafGreen = Color(0xFF0284C7);
+  static const Color tomatoRed = Color(0xFFE11D48);
+  static const Color potatoGold = Color(0xFFEAB308);
+  static const Color botanicalCream = Color(0xFFF3EEFF);
+  static const Color slateBlue = Color(0xFF0284C7);
 
   static IconData weatherIconForWmoCode(int code) {
     if (code == 0) return Icons.wb_sunny_rounded;

@@ -16,10 +16,10 @@ class CultivationFlowEvaluator {
   }) {
     final stages = <CultivationStageProgress>[
       _evalSolaspace(snapshot),
-      _evalSolaclimate(snapshot, context),
-      _evalSolaseed(snapshot),
       _evalSolasoil(snapshot),
+      _evalSolaseed(snapshot),
       _evalSolagrow(snapshot),
+      _evalSolaclimate(snapshot, context),
       _evalSolacare(snapshot),
       _evalSolaharvest(snapshot),
     ];

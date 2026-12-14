@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/solaspace/models/space_economics_models.dart';
 import 'package:solaterra/features/solaspace/models/space_plan_record.dart';
 import 'package:solaterra/features/solaspace/pages/solaspace_ai_garden_page.dart';
@@ -182,18 +183,39 @@ class _SolaspacePageState extends State<SolaspacePage> {
   Widget build(BuildContext context) {
     final displayedRecords =
         _selectedTabIndex == 0 ? _activeRecords : _archivedRecords;
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solaspace);
 
     return Scaffold(
-      backgroundColor: SpaceColors.botanicalCream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: SpaceColors.botanicalCream,
-        foregroundColor: SpaceColors.forestGreen,
-        title: const Text(
-          'SOLASPACE',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
+        elevation: 0,
+        title: Row(
+          children: [
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 28,
+              height: 28,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'SOLASPACE',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: palette.primary,
+              ),
+            ),
+          ],
         ),
       ),
-      body: ListView(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: [
           _buildHeroCard(),
@@ -217,6 +239,8 @@ class _SolaspacePageState extends State<SolaspacePage> {
           else
             ...displayedRecords.map(_buildRecordCard),
         ],
+      ),
+      ),
       ),
     );
   }
@@ -268,7 +292,7 @@ class _SolaspacePageState extends State<SolaspacePage> {
               onPressed: _openCreatePlanForm,
               style: ElevatedButton.styleFrom(
                 backgroundColor: SpaceColors.potatoGold,
-                foregroundColor: SpaceColors.forestGreen,
+                foregroundColor: const Color(0xFF0F3D22),
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

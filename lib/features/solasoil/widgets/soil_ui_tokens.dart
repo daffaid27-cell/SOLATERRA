@@ -6,23 +6,24 @@ import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
 import 'package:solaterra/features/solasoil/models/soil_input.dart';
 
 /// Token warna dan helper tampilan bersama untuk modul SOLASOIL,
-/// selaras dengan identitas visual SOLATERRA.
+/// selaras dengan identitas warna logo SOLASOIL (Cokelat Tanah, Hijau Daun, Kuning Emas).
 class SoilUiTokens {
   SoilUiTokens._();
 
-  static const Color forestGreen = Color(0xFF24543A);
-  static const Color leafGreen = Color(0xFF79A95B);
+  static const Color soilBrown = Color(0xFF8D481C);
+  static const Color forestGreen = Color(0xFF8D481C);
+  static const Color leafGreen = Color(0xFF2E9E47);
   static const Color eggplantPurple = Color(0xFF80518D);
   static const Color tomatoRed = Color(0xFFD94B45);
-  static const Color potatoGold = Color(0xFFE6C77A);
-  static const Color amberWarning = Color(0xFF9A5B00);
-  static const Color botanicalCream = Color(0xFFF4F1E7);
+  static const Color potatoGold = Color(0xFFEAB308);
+  static const Color amberWarning = Color(0xFFD97706);
+  static const Color botanicalCream = Color(0xFFFAF2EA);
   static const Color slateBlue = Color(0xFF456478);
 
   static Color suitabilityColor(SoilSuitabilityLevel level) {
     switch (level) {
       case SoilSuitabilityLevel.sangatSesuai:
-        return forestGreen;
+        return leafGreen;
       case SoilSuitabilityLevel.cukupSesuai:
         return amberWarning;
       case SoilSuitabilityLevel.kurangSesuai:

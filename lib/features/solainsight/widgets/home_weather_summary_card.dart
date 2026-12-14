@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:solaterra/core/constants/solaterra_assets.dart';
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/solaclimate/models/climate_history.dart';
 import 'package:solaterra/features/solainsight/widgets/insight_ui_tokens.dart';
 
@@ -56,25 +57,17 @@ class HomeWeatherSummaryCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              height: 46,
-              width: 46,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.asset(
-                SolaterraAssets.featureSolaclimate,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const Icon(
+            SizedBox(
+              height: 48,
+              width: 48,
+              child: SolaterraShapedLogo(
+                assetPath: SolaterraAssets.featureSolaclimate,
+                width: 48,
+                height: 48,
+                shadowColor: const Color(0xFF7C3AED),
+                shadowOpacity: 0.24,
+                shadowBlur: 4,
+                fallbackBuilder: (_) => const Icon(
                   Icons.cloud_outlined,
                   color: InsightUiTokens.slateBlue,
                   size: 22,
@@ -148,25 +141,17 @@ class HomeWeatherSummaryCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                height: 48,
-                width: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.asset(
-                  SolaterraAssets.featureSolaclimate,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Icon(
+              SizedBox(
+                height: 50,
+                width: 50,
+                child: SolaterraShapedLogo(
+                  assetPath: SolaterraAssets.featureSolaclimate,
+                  width: 50,
+                  height: 50,
+                  shadowColor: const Color(0xFF7C3AED),
+                  shadowOpacity: 0.24,
+                  shadowBlur: 4,
+                  fallbackBuilder: (_) => const Icon(
                     Icons.cloud_done_outlined,
                     color: InsightUiTokens.slateBlue,
                     size: 24,

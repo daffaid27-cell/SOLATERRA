@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cloud_sync/services/cloud_sync_service.dart';
 import 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_stub.dart'
     if (dart.library.io) 'package:solaterra/features/cloud_sync/services/photo_bytes_loader_io.dart';
@@ -417,17 +418,38 @@ class _SolacarePageState extends State<SolacarePage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solacare);
     return Scaffold(
-      backgroundColor: CareColors.botanicalCream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: CareColors.botanicalCream,
-        foregroundColor: CareColors.forestGreen,
-        title: const Text(
-          'SOLACARE',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
+        elevation: 0,
+        title: Row(
+          children: [
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 28,
+              height: 28,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'SOLACARE',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: palette.primary,
+              ),
+            ),
+          ],
         ),
       ),
-      body: ListView(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           _buildHeroCard(),
@@ -453,6 +475,8 @@ class _SolacarePageState extends State<SolacarePage> {
           const SizedBox(height: 12),
           _buildRecordsSection(),
         ],
+      ),
+      ),
       ),
     );
   }

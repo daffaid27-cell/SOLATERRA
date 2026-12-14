@@ -174,157 +174,278 @@ class _SolaterraPlantDetailPageState extends State<SolaterraPlantDetailPage> {
       heightCm: actualHeight,
     );
 
+    final harvestProgress = plant != null
+        ? (plant.ageDays / profile.estimatedHarvestMinDays).clamp(0.05, 1.0)
+        : 0.0;
+    final harvestPercent = (harvestProgress * 100).round();
+
     return Scaffold(
-      backgroundColor: _cream,
-      appBar: AppBar(
-        backgroundColor: profile.tintColor,
-        foregroundColor: profile.accentColor,
-        elevation: 0,
-        title: Text(
-          profile.displayName,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: profile.accentColor,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang perkembangan',
-            onPressed: _loadPlantData,
-            icon: Icon(Icons.refresh_rounded, color: profile.accentColor),
-          ),
-        ],
-      ),
+      backgroundColor: Colors.white,
       body: RefreshIndicator(
-        color: profile.accentColor,
+        color: profile.heroColor,
         onRefresh: _loadPlantData,
         child: ListView(
           key: const Key('plant_detail_scroll_view'),
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 32),
+          padding: EdgeInsets.zero,
           children: [
-            // 1. Hero Ilustrasi 3D dominan dengan tema warna komoditas & skala tinggi aktual
+            // 1. Hero Colourful Minimalist: background berubah sesuai komoditas
+            // (mis. merah untuk Cabai, ungu untuk Terong, hijau untuk Paprika)
+            // dengan ilustrasi 3D melayang + bayangan lembut.
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [profile.tintColor, _cream],
+                  colors: [
+                    profile.heroColor,
+                    Color.lerp(profile.heroColor, Colors.black, 0.06)!,
+                  ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(28),
-                ),
               ),
-              child: Column(
-                children: [
-                  PlantGrowthVisualizer3D(
-                    profile: profile,
-                    actualHeightCm: actualHeight,
-                    stageHeight: 240,
-                    showRuler: true,
-                    showHeightBadge: true,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    profile.displayName,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: profile.accentColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    profile.scientificName,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontStyle: FontStyle.italic,
-                      color: Colors.black54,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: profile.accentColor.withValues(alpha: 0.25),
+              child: SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    // Top bar minimalis di atas warna dinamis
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 16, 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const BackButton(color: Colors.white),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'SOLATERRA',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.4,
+                                      color: Colors.white.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    profile.displayName,
+                                    style: const TextStyle(
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    profile.scientificName,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontStyle: FontStyle.italic,
+                                      color: Colors.white.withValues(alpha: 0.85),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          // Ring progres panen minimalis (kanan atas)
+                          Column(
+                            children: [
+                              SizedBox(
+                                width: 46,
+                                height: 46,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    CircularProgressIndicator(
+                                      value: plant != null ? harvestProgress : 0.15,
+                                      strokeWidth: 3,
+                                      backgroundColor:
+                                          Colors.white.withValues(alpha: 0.28),
+                                      valueColor:
+                                          const AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                    Text(
+                                      plant != null ? '$harvestPercent%' : 'HST',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                plant != null
+                                    ? '${plant.ageDays} HST'
+                                    : profile.harvestWindowLabel,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    child: Text(
-                      visualStage,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: profile.accentColor,
+
+                    // Panggung 3D melayang + bayangan lembut
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                      child: PlantGrowthVisualizer3D(
+                        profile: profile,
+                        actualHeightCm: actualHeight,
+                        stageHeight: 236,
+                        showRuler: true,
+                        showHeightBadge: true,
+                        onVibrantBackground: true,
                       ),
                     ),
-                  ),
-                ],
+
+                    // Pill fase visual ringkas
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          visualStage,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Sheet putih bulat di bawah hero warna
+                    Container(
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(30),
+                        ),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(18, 20, 18, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Aksi cepat minimalis
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: ElevatedButton.icon(
+                                  key: const Key('plant_detail_start_solagrow'),
+                                  onPressed: () =>
+                                      _openStage(CultivationStageId.solagrow),
+                                  icon: const Icon(
+                                    Icons.trending_up_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    plant != null
+                                        ? 'Perbarui di SOLAGROW'
+                                        : 'Catat di SOLAGROW',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: profile.heroColor,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                      horizontal: 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: OutlinedButton.icon(
+                                  key: const Key('plant_detail_start_solaspace'),
+                                  onPressed: () =>
+                                      _openStage(CultivationStageId.solaspace),
+                                  icon: const Icon(
+                                    Icons.grid_view_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Lahan',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _forestGreen,
+                                    backgroundColor: Colors.white,
+                                    side: const BorderSide(
+                                      color: Colors.black12,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                      horizontal: 12,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+
+                          // 2. Ringkasan Data Aktual Tanaman
+                          _buildActualMetricsGrid(profile, plant, activePhase),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+            Container(
+              color: profile.tintColor.withValues(alpha: 0.45),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 2. Ringkasan Data Aktual Tanaman (Tinggi, Umur, Tanggal Tanam, Fase)
-                  _buildActualMetricsGrid(profile, plant, activePhase),
-                  const SizedBox(height: 14),
-
-                  // 3. Tombol Utama Menuju SOLAGROW untuk Memperbarui Perkembangan
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      key: const Key('plant_detail_start_solagrow'),
-                      onPressed: () => _openStage(CultivationStageId.solagrow),
-                      icon: const Icon(Icons.trending_up_rounded, size: 19),
-                      label: Text(
-                        plant != null
-                            ? 'Perbarui Perkembangan di SOLAGROW'
-                            : 'Catat Tanaman Ini di SOLAGROW',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _forestGreen,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      key: const Key('plant_detail_start_solaspace'),
-                      onPressed: () => _openStage(CultivationStageId.solaspace),
-                      icon: const Icon(Icons.grid_view_rounded, size: 18),
-                      label: const Text('Rencanakan Lahan di SOLASPACE'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: profile.accentColor,
-                        backgroundColor: Colors.white,
-                        side: BorderSide(
-                          color: profile.accentColor.withValues(alpha: 0.35),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
 
                   // 4. Kondisi & Perkembangan + Riwayat Perubahan Tinggi
                   _sectionCard(
@@ -565,7 +686,7 @@ class _SolaterraPlantDetailPageState extends State<SolaterraPlantDetailPage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFF8F9F5),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

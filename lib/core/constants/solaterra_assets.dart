@@ -53,6 +53,8 @@ class SolaterraAssets {
       'assets/images/illustrations/kentang_konsumsi.png';
   static const String illusPaprika =
       'assets/images/illustrations/paprika.png';
+  static const String illusTomatDeterminate =
+      'assets/images/illustrations/tomat_determinate.png';
   static const String illusTomatIndeterminate =
       'assets/images/illustrations/tomat_indeterminate.png';
 
@@ -90,6 +92,7 @@ class SolaterraAssets {
       case SpaceCropId.paprika:
         return illusPaprika;
       case SpaceCropId.tomatDeterminate:
+        return illusTomatDeterminate;
       case SpaceCropId.tomatIndeterminate:
         return illusTomatIndeterminate;
     }

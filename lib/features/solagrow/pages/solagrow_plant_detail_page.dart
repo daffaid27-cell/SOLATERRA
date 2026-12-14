@@ -2,12 +2,14 @@ import 'package:fl_chart/fl_chart.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/cultivation_flow/widgets/crop_photo_widget.dart';
 import 'package:solaterra/features/solacare/models/care_record.dart';
 import 'package:solaterra/features/solacare/pages/solacare_page.dart';
 import 'package:solaterra/features/solacare/services/care_storage_service.dart';
 import 'package:solaterra/features/solagrow/models/solagrow_models.dart';
+import 'package:solaterra/features/solagrow/widgets/solagrow_photo_journal_section.dart';
 import 'package:solaterra/features/solagrow/widgets/solagrow_realistic_plant_widget.dart';
 
 /// Halaman detail tanaman pada SOLAGROW: foto besar dominan, kondisi aktual,
@@ -24,6 +26,10 @@ class SolagrowPlantDetailPage extends StatefulWidget {
   final Future<SolagrowPlantRecord?> Function(SolagrowPlantRecord plant)
   onEditPlant;
   final Future<bool> Function(SolagrowPlantRecord plant) onDeletePlant;
+  final Future<void> Function(
+    SolagrowPlantRecord plant,
+    SolagrowPhotoJournalEntry entry,
+  )? onSaveJournalEntry;
 
   const SolagrowPlantDetailPage({
     super.key,
@@ -34,6 +40,7 @@ class SolagrowPlantDetailPage extends StatefulWidget {
     required this.onLogHarvest,
     required this.onEditPlant,
     required this.onDeletePlant,
+    this.onSaveJournalEntry,
   });
 
   @override
@@ -102,14 +109,17 @@ class _SolagrowPlantDetailPageState extends State<SolagrowPlantDetailPage> {
       (sum, item) => sum + item.weight,
     );
 
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solagrow);
     return Scaffold(
-      backgroundColor: _cream,
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 150,
-            pinned: true,
-            backgroundColor: _forestGreen,
+      backgroundColor: Colors.transparent,
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 150,
+              pinned: true,
+              backgroundColor: palette.primary,
             foregroundColor: Colors.white,
             actions: [
               IconButton(
@@ -173,6 +183,22 @@ class _SolagrowPlantDetailPageState extends State<SolagrowPlantDetailPage> {
                 const SizedBox(height: 14),
                 _buildActionBar(),
                 const SizedBox(height: 14),
+                SolagrowPhotoJournalSection(
+                  plants: [_plant],
+                  fixedPlant: _plant,
+                  onEntrySaved: (plant, entry) async {
+                    if (widget.onSaveJournalEntry != null) {
+                      await widget.onSaveJournalEntry!(plant, entry);
+                    }
+                    if (!mounted) return;
+                    setState(() {
+                      _plant = _plant.copyWith(
+                        photoJournal: [entry, ..._plant.photoJournal],
+                      );
+                    });
+                  },
+                ),
+                const SizedBox(height: 14),
                 _buildWateringAndCareCard(profile),
                 const SizedBox(height: 14),
                 _buildGrowthChartCard(),
@@ -183,6 +209,7 @@ class _SolagrowPlantDetailPageState extends State<SolagrowPlantDetailPage> {
           ),
         ],
       ),
+    ),
     );
   }
 

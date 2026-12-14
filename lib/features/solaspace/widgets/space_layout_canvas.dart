@@ -14,14 +14,14 @@ import 'package:solaterra/features/solaspace/widgets/space_ui_formatters.dart';
 class SpaceColors {
   SpaceColors._();
 
-  static const Color forestGreen = Color(0xFF24543A);
-  static const Color forestGreenLight = Color(0xFF39744D);
-  static const Color leafGreen = Color(0xFF79A95B);
-  static const Color tomatoRed = Color(0xFFD94B45);
-  static const Color eggplantPurple = Color(0xFF80518D);
-  static const Color potatoGold = Color(0xFFE6C77A);
-  static const Color botanicalCream = Color(0xFFF4F1E7);
-  static const Color infoBackground = Color(0xFFE8EDDF);
+  static const Color forestGreen = Color(0xFF15803D);
+  static const Color forestGreenLight = Color(0xFF10B981);
+  static const Color leafGreen = Color(0xFF34D399);
+  static const Color tomatoRed = Color(0xFFE11D48);
+  static const Color eggplantPurple = Color(0xFF7C3AED);
+  static const Color potatoGold = Color(0xFFF59E0B);
+  static const Color botanicalCream = Color(0xFFEEFBF3);
+  static const Color infoBackground = Color(0xFFE6F8EE);
 }
 
 /// Visualisasi skematik tata letak lahan, wadah/polibag, atau bedengan

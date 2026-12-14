@@ -4,17 +4,17 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:solaterra/features/cloud_sync/widgets/cloud_photo_image.dart';
 
-/// Palet warna standar SOLATERRA yang digunakan bersama pada halaman SOLACARE.
+/// Palet warna SOLACARE mengikuti warna logo (Coral/Merah Muda, Hijau Daun).
 class CareColors {
   CareColors._();
 
-  static const Color forestGreen = Color(0xFF24543A);
-  static const Color leafGreen = Color(0xFF79A95B);
-  static const Color tomatoRed = Color(0xFFD94B45);
-  static const Color eggplantPurple = Color(0xFF80518D);
-  static const Color potatoGold = Color(0xFFE6C77A);
-  static const Color botanicalCream = Color(0xFFF4F1E7);
-  static const Color disclaimerBackground = Color(0xFFE8EDDF);
+  static const Color forestGreen = Color(0xFFE11D48);
+  static const Color leafGreen = Color(0xFF16A34A);
+  static const Color tomatoRed = Color(0xFFE11D48);
+  static const Color eggplantPurple = Color(0xFF7C3AED);
+  static const Color potatoGold = Color(0xFFFB7185);
+  static const Color botanicalCream = Color(0xFFFFEFF3);
+  static const Color disclaimerBackground = Color(0xFFFFE5EC);
 }
 
 /// Memformat tanggal dan waktu pemeriksaan ke format ringkas `d/m/y • HH:mm`.

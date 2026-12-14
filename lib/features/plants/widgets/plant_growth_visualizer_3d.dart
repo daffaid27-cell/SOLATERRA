@@ -19,23 +19,23 @@ class PlantGrowthScaleModel {
   static const double maxScale = 1.00;
   static const double unrecordedScale = 0.58;
 
-  /// Path aset ilustrasi 3D untuk masing-masing 7 komoditas standar.
+  /// Path aset ilustrasi 3D transparan (PNG) untuk masing-masing 7 komoditas standar.
   static String illustration3dAssetFor(SpaceCropId cropId) {
     switch (cropId) {
       case SpaceCropId.cabaiMerahBesar:
-        return 'assets/images/crops_3d/cabai_merah_besar_3d.jpg';
+        return 'assets/images/crops_3d/cabai_merah_besar_3d.png';
       case SpaceCropId.cabaiRawit:
-        return 'assets/images/crops_3d/cabai_rawit_3d.jpg';
+        return 'assets/images/crops_3d/cabai_rawit_3d.png';
       case SpaceCropId.tomatDeterminate:
-        return 'assets/images/crops_3d/tomat_determinate_3d.jpg';
+        return 'assets/images/crops_3d/tomat_determinate_3d.png';
       case SpaceCropId.tomatIndeterminate:
-        return 'assets/images/crops_3d/tomat_indeterminate_3d.jpg';
+        return 'assets/images/crops_3d/tomat_indeterminate_3d.png';
       case SpaceCropId.terongUngu:
-        return 'assets/images/crops_3d/terong_ungu_3d.jpg';
+        return 'assets/images/crops_3d/terong_ungu_3d.png';
       case SpaceCropId.kentangKonsumsi:
-        return 'assets/images/crops_3d/kentang_konsumsi_3d.jpg';
+        return 'assets/images/crops_3d/kentang_konsumsi_3d.png';
       case SpaceCropId.paprika:
-        return 'assets/images/crops_3d/paprika_3d.jpg';
+        return 'assets/images/crops_3d/paprika_3d.png';
     }
   }
 
@@ -112,6 +112,7 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
   final double stageHeight;
   final bool showRuler;
   final bool showHeightBadge;
+  final bool onVibrantBackground;
 
   const PlantGrowthVisualizer3D({
     super.key,
@@ -120,6 +121,7 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
     this.stageHeight = 200,
     this.showRuler = true,
     this.showHeightBadge = true,
+    this.onVibrantBackground = true,
   });
 
   @override
@@ -139,15 +141,24 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          // Alas tanah/bayangan lembut agar skala pertumbuhan dari pot ke atas tampak nyata.
+          // Bayangan lembut melayang di bawah objek 3D (colourful minimalist drop shadow).
           Positioned(
-            bottom: 8,
-            child: Container(
-              width: stageHeight * 0.56,
-              height: 18,
+            bottom: 6,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 550),
+              curve: Curves.easeOutCubic,
+              width: stageHeight * (0.36 + 0.18 * scale),
+              height: 20,
               decoration: BoxDecoration(
-                color: profile.accentColor.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
+                gradient: RadialGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: onVibrantBackground ? 0.26 : 0.18),
+                    Colors.black.withValues(alpha: onVibrantBackground ? 0.08 : 0.05),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.55, 1.0],
+                ),
               ),
             ),
           ),
@@ -158,39 +169,37 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
               top: 14,
               bottom: 18,
               child: _HeightRulerIndicator(
-                accentColor: profile.accentColor,
+                accentColor: onVibrantBackground ? Colors.white : profile.accentColor,
                 fillFraction:
                     ((scale - PlantGrowthScaleModel.minScale) /
                             (PlantGrowthScaleModel.maxScale -
                                 PlantGrowthScaleModel.minScale))
                         .clamp(0.0, 1.0),
                 hasHeight: hasHeight,
+                onVibrantBackground: onVibrantBackground,
               ),
             ),
           // Ilustrasi 3D dengan skala proporsional berpusat di dasar pot (bottomCenter).
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 14),
             child: AnimatedScale(
               key: Key('plant_3d_scale_${profile.cropId.name}'),
               scale: scale,
               alignment: Alignment.bottomCenter,
               duration: const Duration(milliseconds: 550),
               curve: Curves.easeOutCubic,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Image.asset(
-                  assetPath,
-                  height: stageHeight - 20,
-                  width: stageHeight - 20,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => SizedBox(
-                    height: stageHeight - 20,
-                    width: stageHeight - 20,
-                    child: CustomPaint(
-                      painter: _Shaded3DPlantPainter(
-                        cropId: profile.cropId,
-                        accentColor: profile.accentColor,
-                      ),
+              child: Image.asset(
+                assetPath,
+                height: stageHeight - 22,
+                width: stageHeight - 22,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => SizedBox(
+                  height: stageHeight - 22,
+                  width: stageHeight - 22,
+                  child: CustomPaint(
+                    painter: _Shaded3DPlantPainter(
+                      cropId: profile.cropId,
+                      accentColor: profile.accentColor,
                     ),
                   ),
                 ),
@@ -209,10 +218,14 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
+                  color: onVibrantBackground
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : Colors.white.withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: profile.accentColor.withValues(alpha: 0.25),
+                    color: onVibrantBackground
+                        ? Colors.white.withValues(alpha: 0.35)
+                        : profile.accentColor.withValues(alpha: 0.25),
                   ),
                 ),
                 child: Row(
@@ -221,7 +234,9 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
                     Icon(
                       Icons.height_rounded,
                       size: 14,
-                      color: profile.accentColor,
+                      color: onVibrantBackground
+                          ? Colors.white
+                          : profile.accentColor,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -231,9 +246,11 @@ class PlantGrowthVisualizer3D extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: hasHeight
-                            ? profile.accentColor
-                            : Colors.black54,
+                        color: onVibrantBackground
+                            ? Colors.white
+                            : (hasHeight
+                                ? profile.accentColor
+                                : Colors.black54),
                       ),
                     ),
                   ],
@@ -250,11 +267,13 @@ class _HeightRulerIndicator extends StatelessWidget {
   final Color accentColor;
   final double fillFraction;
   final bool hasHeight;
+  final bool onVibrantBackground;
 
   const _HeightRulerIndicator({
     required this.accentColor,
     required this.fillFraction,
     required this.hasHeight,
+    this.onVibrantBackground = true,
   });
 
   @override
@@ -264,9 +283,11 @@ class _HeightRulerIndicator extends StatelessWidget {
       children: [
         Expanded(
           child: Container(
-            width: 6,
+            width: 5,
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.08),
+              color: onVibrantBackground
+                  ? Colors.white.withValues(alpha: 0.22)
+                  : Colors.black.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(999),
             ),
             alignment: Alignment.bottomCenter,
@@ -279,7 +300,9 @@ class _HeightRulerIndicator extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: hasHeight
                       ? accentColor
-                      : Colors.black.withValues(alpha: 0.25),
+                      : (onVibrantBackground
+                          ? Colors.white.withValues(alpha: 0.6)
+                          : Colors.black.withValues(alpha: 0.25)),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -292,7 +315,9 @@ class _HeightRulerIndicator extends StatelessWidget {
           style: TextStyle(
             fontSize: 9.5,
             fontWeight: FontWeight.w700,
-            color: hasHeight ? accentColor : Colors.black45,
+            color: onVibrantBackground
+                ? Colors.white.withValues(alpha: 0.85)
+                : (hasHeight ? accentColor : Colors.black45),
           ),
         ),
       ],

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:solaterra/core/constants/solaterra_assets.dart';
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cultivation_flow/models/cultivation_flow_state.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
@@ -100,7 +101,7 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
   Future<void> _openStage(CultivationStageId stage) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => widget.pageBuilder(stage)),
+      buildSolaterraPageRoute(widget.pageBuilder(stage)),
     );
     if (!mounted) return;
     await _loadFlowData();
@@ -206,14 +207,26 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
   @override
   Widget build(BuildContext context) {
     final flow = _evaluator.evaluate(snapshot: _snapshot, context: _context);
+    final visibleStages = flow.stages
+        .where((s) => s.id != CultivationStageId.solaharvest)
+        .toList(growable: false);
+    final effectiveNextStage =
+        flow.nextRecommendedStage.id == CultivationStageId.solaharvest
+            ? visibleStages.firstWhere(
+                (s) => s.id == CultivationStageId.solagrow,
+                orElse: () => visibleStages.first,
+              )
+            : flow.nextRecommendedStage;
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solainsight);
 
     return Scaffold(
-      backgroundColor: _cream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: _cream,
-        foregroundColor: _forestGreen,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
         elevation: 0,
-        title: const Column(
+        title: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -224,11 +237,11 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: _forestGreen,
+                color: palette.primary,
               ),
             ),
-            Text(
-              'Alur budidaya dari persiapan lahan hingga panen',
+            const Text(
+              'Alur budidaya dari persiapan lahan hingga perawatan',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -244,67 +257,91 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
             key: const Key('cultivation_change_crop_button'),
             tooltip: 'Pilih komoditas budidaya',
             onPressed: _pickActiveCrop,
-            icon: const Icon(Icons.tune_rounded, color: _forestGreen),
+            icon: Icon(Icons.tune_rounded, color: palette.primary),
           ),
           IconButton(
             tooltip: 'Muat ulang progres',
             onPressed: _loadFlowData,
-            icon: const Icon(Icons.refresh_rounded, color: _forestGreen),
+            icon: Icon(Icons.refresh_rounded, color: palette.secondary),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: _forestGreen,
-        onRefresh: _loadFlowData,
-        child: ListView(
-          key: const Key('cultivation_flow_list'),
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 112),
-          children: [
-            _buildPlantCollectionStrip(flow),
-            const SizedBox(height: 16),
-            _buildNextStepBanner(flow.nextRecommendedStage),
-            const SizedBox(height: 18),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      '7 Tahap Budidaya SOLATERRA',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: _forestGreen,
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: RefreshIndicator(
+            color: _forestGreen,
+            onRefresh: _loadFlowData,
+            child: ListView(
+              key: const Key('cultivation_flow_list'),
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 112),
+              children: [
+                _buildPlantCollectionStrip(flow),
+                const SizedBox(height: 16),
+                _buildNextStepBanner(effectiveNextStage),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Alur Budidaya SOLATERRA',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: palette.primary,
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    'Akses bebas kapan saja',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.black.withValues(alpha: 0.5),
+                    Text(
+                      'Akses bebas kapan saja',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.black.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_isLoading && _snapshot.isCompletelyEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: CircularProgressIndicator(color: palette.primary),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (_isLoading && _snapshot.isCompletelyEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: CircularProgressIndicator(color: _forestGreen),
+                for (var i = 0; i < visibleStages.length; i++)
+                  _buildStageCard(
+                    stage: visibleStages[i],
+                    isNext: visibleStages[i].id == effectiveNextStage.id,
+                    isLast: i == visibleStages.length - 1,
                   ),
-                ),
-              for (var i = 0; i < flow.stages.length; i++)
-                _buildStageCard(
-                  stage: flow.stages[i],
-                  isNext: flow.stages[i].id == flow.nextRecommendedStage.id,
-                  isLast: i == flow.stages.length - 1,
-                ),
-              const SizedBox(height: 12),
-              _buildCompanionRow(),
-            ],
+                const SizedBox(height: 12),
+                _buildCompanionRow(),
+              ],
+            ),
           ),
         ),
+      ),
     );
+  }
+
+  SolaterraModulePalette _paletteForStage(CultivationStageId id) {
+    switch (id) {
+      case CultivationStageId.solaspace:
+        return SolaterraModulePalette.of(SolaterraModuleId.solaspace);
+      case CultivationStageId.solasoil:
+        return SolaterraModulePalette.of(SolaterraModuleId.solasoil);
+      case CultivationStageId.solaseed:
+        return SolaterraModulePalette.of(SolaterraModuleId.solaseed);
+      case CultivationStageId.solagrow:
+        return SolaterraModulePalette.of(SolaterraModuleId.solagrow);
+      case CultivationStageId.solaclimate:
+        return SolaterraModulePalette.of(SolaterraModuleId.solaclimate);
+      case CultivationStageId.solacare:
+        return SolaterraModulePalette.of(SolaterraModuleId.solacare);
+      case CultivationStageId.solaharvest:
+        return SolaterraModulePalette.of(SolaterraModuleId.solafarm);
+    }
   }
 
   Widget _buildPlantCollectionStrip(CultivationFlowSummary flow) {
@@ -312,224 +349,117 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
     final progressRatio = flow.totalStages == 0
         ? 0.0
         : (flow.completedCount / flow.totalStages).clamp(0.0, 1.0);
+    const accent = Color(0xFF7C3AED);
+    const secondary = Color(0xFFEA580C);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF6F8F5),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: _forestGreen.withValues(alpha: 0.10),
+    return SolaterraGlassCard(
+      padding: const EdgeInsets.all(14),
+      radius: 20,
+      accentColor: accent,
+      gradientColors: [
+        Colors.white.withValues(alpha: 0.66),
+        const Color(0xFFF3E8FF).withValues(alpha: 0.48),
+      ],
+      child: Row(
+        children: [
+          CropPhotoWidget(
+            profile: activeProfile,
+            width: 48,
+            height: 48,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Komoditas Aktif • ${flow.completedCount}/${flow.totalStages} Tahap',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  activeProfile.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1F2937),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progressRatio,
+                    minHeight: 5,
+                    backgroundColor: accent.withValues(alpha: 0.14),
+                    valueColor: const AlwaysStoppedAnimation<Color>(secondary),
+                  ),
+                ),
+              ],
             ),
           ),
-          child: Row(
-            children: [
-              CropPhotoWidget(
-                profile: activeProfile,
-                width: 48,
-                height: 48,
-                borderRadius: BorderRadius.circular(14),
+          const SizedBox(width: 10),
+          OutlinedButton.icon(
+            onPressed: _pickActiveCrop,
+            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+            label: const Text(
+              'Ganti',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: accent,
+              backgroundColor: Colors.white.withValues(alpha: 0.6),
+              side: BorderSide(color: accent.withValues(alpha: 0.28)),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Komoditas Aktif • ${flow.completedCount}/${flow.totalStages} Tahap',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _forestGreen,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      activeProfile.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2937),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: progressRatio,
-                        minHeight: 5,
-                        backgroundColor: _forestGreen.withValues(alpha: 0.12),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          _forestGreen,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                onPressed: _pickActiveCrop,
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text(
-                  'Ganti',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _forestGreen,
-                  side: BorderSide(color: _forestGreen.withValues(alpha: 0.25)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'Koleksi Tanaman',
-          style: TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w800,
-            color: _forestGreen,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 158,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: SolaterraCropCatalog.all.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (_, index) {
-              final profile = SolaterraCropCatalog.all[index];
-              final isSelected = profile.cropId == _context.activeCropId;
-              return GestureDetector(
-                onTap: () async {
-                  final updated = await widget.contextService.setActiveCrop(
-                    profile.cropId,
-                  );
-                  if (!mounted) return;
-                  setState(() => _context = updated);
-                },
-                child: Container(
-                  width: 136,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? _forestGreen.withValues(alpha: 0.08)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isSelected
-                          ? _forestGreen
-                          : Colors.black.withValues(alpha: 0.08),
-                      width: isSelected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: CropPhotoWidget(
-                                profile: profile,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            if (isSelected)
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    color: _forestGreen,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.check_rounded,
-                                    size: 11,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        profile.displayName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          height: 1.2,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1F2937),
-                        ),
-                      ),
-                      Text(
-                        isSelected ? 'Aktif dipilih' : 'Ketuk untuk pilih',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w600,
-                          color: isSelected ? _forestGreen : Colors.black45,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildNextStepBanner(CultivationStageProgress nextStage) {
-    return Container(
+    final stagePalette = _paletteForStage(nextStage.id);
+    final accentColor = nextStage.needsAttention
+        ? const Color(0xFFE11D48)
+        : stagePalette.primary;
+
+    return SolaterraGlassCard(
       key: const Key('cultivation_next_step_card'),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: nextStage.needsAttention
-              ? const Color(0xFFC62828).withValues(alpha: 0.35)
-              : _forestGreen.withValues(alpha: 0.22),
-        ),
-      ),
+      radius: 20,
+      accentColor: accentColor,
+      gradientColors: [
+        stagePalette.cardGradient.first.withValues(alpha: 0.72),
+        Colors.white.withValues(alpha: 0.56),
+      ],
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: nextStage.id.color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.asset(
-              SolaterraAssets.forStage(nextStage.id),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  Icon(nextStage.id.icon, color: nextStage.id.color),
+          SizedBox(
+            width: 50,
+            height: 50,
+            child: SolaterraShapedLogo(
+              assetPath: SolaterraAssets.forStage(nextStage.id),
+              width: 50,
+              height: 50,
+              shadowColor: stagePalette.primary,
+              shadowOpacity: 0.26,
+              shadowBlur: 4,
+              fallbackBuilder: (_) =>
+                  Icon(nextStage.id.icon, color: stagePalette.primary),
             ),
           ),
           const SizedBox(width: 12),
@@ -544,9 +474,7 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
-                    color: nextStage.needsAttention
-                        ? const Color(0xFFC62828)
-                        : _forestGreen,
+                    color: accentColor,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -569,20 +497,34 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
             ),
           ),
           const SizedBox(width: 8),
-          ElevatedButton(
-            key: const Key('cultivation_continue_next_button'),
-            onPressed: () => _openStage(nextStage.id),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _forestGreen,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: stagePalette.buttonGradient),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: stagePalette.primary.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            child: const Text(
-              'Lanjut',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            child: ElevatedButton(
+              key: const Key('cultivation_continue_next_button'),
+              onPressed: () => _openStage(nextStage.id),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Lanjut',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -596,157 +538,150 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
     required bool isLast,
   }) {
     final badgeColor = stage.status.badgeColor;
+    final stagePalette = _paletteForStage(stage.id);
 
     return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          key: Key('cultivation_stage_${stage.id.name}'),
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _openStage(stage.id),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isNext
-                    ? _forestGreen.withValues(alpha: 0.45)
-                    : const Color(0xFFE5E7EB),
-                width: isNext ? 1.4 : 1,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+      child: SolaterraGlassCard(
+        key: Key('cultivation_stage_${stage.id.name}'),
+        padding: const EdgeInsets.all(14),
+        radius: 20,
+        accentColor: stagePalette.primary,
+        gradientColors: [
+          Colors.white.withValues(alpha: isNext ? 0.72 : 0.58),
+          stagePalette.cardGradient.first.withValues(alpha: isNext ? 0.58 : 0.42),
+        ],
+        onTap: () => _openStage(stage.id),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Column(
               children: [
-                Column(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: stage.id.color.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Image.asset(
-                        SolaterraAssets.forStage(stage.id),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Icon(
-                          stage.id.icon,
-                          color: stage.id.color,
-                          size: 22,
-                        ),
-                      ),
+                SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: SolaterraShapedLogo(
+                    assetPath: SolaterraAssets.forStage(stage.id),
+                    width: 46,
+                    height: 46,
+                    shadowColor: stagePalette.primary,
+                    shadowOpacity: 0.26,
+                    shadowBlur: 4,
+                    fallbackBuilder: (_) => Icon(
+                      stage.id.icon,
+                      color: stagePalette.primary,
+                      size: 22,
                     ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: stage.isCompleted
-                            ? const Color(0xFF1B7F46)
-                            : stage.id.color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: stage.isCompleted
-                          ? const Icon(
-                              Icons.check_rounded,
-                              size: 12,
-                              color: Colors.white,
-                            )
-                          : Text(
-                              'Tahap ${stage.id.stepNumber}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 9.5,
-                                color: stage.id.color,
-                              ),
-                            ),
-                    ),
-                  ],
+                  ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: stage.isCompleted
+                        ? stagePalette.primary
+                        : stagePalette.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: stage.isCompleted
+                      ? const Icon(
+                          Icons.check_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        )
+                      : Text(
+                          'Tahap ${stage.id.stepNumber}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 9.5,
+                            color: stagePalette.primary,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              stage.id.moduleName,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: _forestGreen,
-                              ),
-                            ),
+                      Expanded(
+                        child: Text(
+                          stage.id.moduleName,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: stagePalette.primary,
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              stage.status.label,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: badgeColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        stage.id.description,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.black87,
-                          height: 1.3,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        stage.statusDetail,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: stage.needsAttention
-                              ? const Color(0xFFC62828)
-                              : Colors.black54,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          stage.status.label,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: badgeColor,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 6),
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 15,
-                    color: Colors.black38,
+                  const SizedBox(height: 2),
+                  Text(
+                    stage.id.description,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.black87,
+                      height: 1.3,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    stage.statusDetail,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: stage.needsAttention
+                          ? const Color(0xFFE11D48)
+                          : Colors.black54,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 15,
+                color: stagePalette.primary.withValues(alpha: 0.65),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildCompanionRow() {
+    final insightPalette =
+        SolaterraModulePalette.of(SolaterraModuleId.solainsight);
+    final solalyPalette = SolaterraModulePalette.of(SolaterraModuleId.solaly);
     return Row(
       children: [
         Expanded(
@@ -758,13 +693,16 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
                 SolaterraAssets.featureSolainsight,
                 width: 22,
                 height: 22,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
               ),
             ),
             label: const Text('SOLAINSIGHT'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: _forestGreen,
-              backgroundColor: Colors.white,
+              foregroundColor: insightPalette.primary,
+              backgroundColor: Colors.white.withValues(alpha: 0.68),
+              side: BorderSide(
+                color: insightPalette.primary.withValues(alpha: 0.35),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -774,24 +712,38 @@ class _CultivationFlowPageState extends State<CultivationFlowPage> {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: ElevatedButton.icon(
-            onPressed: widget.onOpenSolaly,
-            icon: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.asset(
-                SolaterraAssets.featureSolaly,
-                width: 22,
-                height: 22,
-                fit: BoxFit.cover,
-              ),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: solalyPalette.buttonGradient),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: solalyPalette.primary.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            label: const Text('Tanya SOLALY'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _forestGreen,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+            child: ElevatedButton.icon(
+              onPressed: widget.onOpenSolaly,
+              icon: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Image.asset(
+                  SolaterraAssets.featureSolaly,
+                  width: 22,
+                  height: 22,
+                  fit: BoxFit.contain,
+                ),
+              ),
+              label: const Text('Tanya SOLALY'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),

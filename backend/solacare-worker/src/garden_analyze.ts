@@ -896,7 +896,7 @@ async function callGardenGeminiWithFallback(
       clientSignal,
       {
         useStrictSchema: true,
-        thinkingLevel: 'MINIMAL',
+        thinkingLevel: 'LOW',
       },
     );
   } catch (error) {

@@ -6,10 +6,10 @@ import 'package:solaterra/features/cultivation_flow/services/cultivation_context
 /// Urutan resmi 7 tahap alur budidaya terintegrasi SOLATERRA.
 enum CultivationStageId {
   solaspace,
-  solaclimate,
-  solaseed,
   solasoil,
+  solaseed,
   solagrow,
+  solaclimate,
   solacare,
   solaharvest;
 

@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_record.dart';
 import 'package:solaterra/features/solaseed/models/seed_analysis_result.dart';
 
-/// Token warna dan komponen UI modular untuk SOLASEED mengikuti identitas SOLATERRA.
+/// Token warna dan komponen UI modular untuk SOLASEED mengikuti warna logo SOLASEED (Ungu, Oranye, Kuning).
 class SeedUiTokens {
   SeedUiTokens._();
 
-  static const Color forestGreen = Color(0xFF24543A);
-  static const Color leafGreen = Color(0xFF79A95B);
-  static const Color potatoGold = Color(0xFFE6C77A);
-  static const Color botanicalCream = Color(0xFFF4F1E7);
-  static const Color tomatoRed = Color(0xFFD94B45);
-  static const Color amberWarning = Color(0xFFC46D14);
+  static const Color forestGreen = Color(0xFF7C3AED);
+  static const Color leafGreen = Color(0xFFEA580C);
+  static const Color potatoGold = Color(0xFFFBBF24);
+  static const Color botanicalCream = Color(0xFFF5EEFF);
+  static const Color tomatoRed = Color(0xFFE11D48);
+  static const Color amberWarning = Color(0xFFEA580C);
 }
 
 class SeedLimitationBanner extends StatelessWidget {

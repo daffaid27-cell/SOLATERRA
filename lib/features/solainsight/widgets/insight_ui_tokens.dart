@@ -5,32 +5,32 @@ import 'package:solaterra/features/solainsight/models/cultivation_activity_item.
 import 'package:solaterra/features/solasoil/models/soil_analysis_record.dart';
 
 /// Token warna dan helper format tampilan untuk modul SOLAINSIGHT,
-/// selaras dengan identitas visual SOLATERRA.
+/// selaras dengan identitas warna logo SOLAINSIGHT (Ungu, Oranye, Hijau).
 class InsightUiTokens {
   InsightUiTokens._();
 
-  static const Color forestGreen = Color(0xFF1B4D2E);
-  static const Color leafGreen = Color(0xFF7EA84A);
-  static const Color eggplantPurple = Color(0xFF6A3D7A);
-  static const Color tomatoRed = Color(0xFFC34449);
-  static const Color potatoGold = Color(0xFFF4B740);
-  static const Color amberWarning = Color(0xFF8B5E3C);
-  static const Color botanicalCream = Color(0xFFFFFFFF);
-  static const Color slateBlue = Color(0xFF3B8EDC);
+  static const Color forestGreen = Color(0xFF7C3AED);
+  static const Color leafGreen = Color(0xFF16A34A);
+  static const Color eggplantPurple = Color(0xFF7C3AED);
+  static const Color tomatoRed = Color(0xFFE11D48);
+  static const Color potatoGold = Color(0xFFF59E0B);
+  static const Color amberWarning = Color(0xFFEA580C);
+  static const Color botanicalCream = Color(0xFFF5F0FF);
+  static const Color slateBlue = Color(0xFF0284C7);
 
   static const List<Color> harvestBarPalette = [
-    forestGreen,
-    leafGreen,
     eggplantPurple,
     amberWarning,
+    leafGreen,
     slateBlue,
     tomatoRed,
+    potatoGold,
   ];
 
   static Color soilLevelColor(SoilSuitabilityLevel level) {
     switch (level) {
       case SoilSuitabilityLevel.sangatSesuai:
-        return forestGreen;
+        return leafGreen;
       case SoilSuitabilityLevel.cukupSesuai:
         return amberWarning;
       case SoilSuitabilityLevel.kurangSesuai:
@@ -45,15 +45,15 @@ class InsightUiTokens {
       case CultivationActivityModule.solagrow:
         return leafGreen;
       case CultivationActivityModule.solaharvest:
-        return amberWarning;
+        return potatoGold;
       case CultivationActivityModule.solaseed:
-        return leafGreen;
-      case CultivationActivityModule.solasoil:
         return eggplantPurple;
+      case CultivationActivityModule.solasoil:
+        return const Color(0xFF8D481C);
       case CultivationActivityModule.solacare:
         return tomatoRed;
       case CultivationActivityModule.solaspaceManual:
-        return forestGreen;
+        return const Color(0xFF15803D);
       case CultivationActivityModule.solaspaceAiGarden:
         return slateBlue;
       case CultivationActivityModule.solaclimate:

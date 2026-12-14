@@ -1,11 +1,13 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:solaterra/core/theme/solaterra_design_system.dart';
 import 'package:solaterra/features/cultivation_flow/models/solaterra_crop_catalog.dart';
 import 'package:solaterra/features/cultivation_flow/services/cultivation_context_service.dart';
 import 'package:solaterra/features/cultivation_flow/widgets/crop_photo_widget.dart';
 import 'package:solaterra/features/solagrow/models/solagrow_models.dart';
 import 'package:solaterra/features/solagrow/pages/solagrow_plant_detail_page.dart';
+import 'package:solaterra/features/solagrow/widgets/solagrow_photo_journal_section.dart';
 import 'package:solaterra/features/solagrow/widgets/solagrow_realistic_plant_widget.dart';
 import 'package:solaterra/features/solaspace/models/space_crop_spec.dart';
 import 'package:solaterra/features/solaspace/models/space_plan_record.dart';
@@ -34,7 +36,6 @@ class SolagrowRedesignPage extends StatefulWidget {
 
 class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
   static const Color _forestGreen = Color(0xFF24543A);
-  static const Color _cream = Color(0xFFF6F6EE);
 
   List<SolagrowPlantRecord> _plants = [];
   List<SolagrowHarvestRecord> _harvests = [];
@@ -581,11 +582,27 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
     return true;
   }
 
+  Future<void> _savePhotoJournalEntry(
+    SolagrowPlantRecord plant,
+    SolagrowPhotoJournalEntry entry,
+  ) async {
+    final idx = _plants.indexWhere((p) => p.effectiveId == plant.effectiveId);
+    if (idx < 0) return;
+    final current = _plants[idx];
+    final updatedPlant = current.copyWith(
+      photoJournal: [entry, ...current.photoJournal],
+    );
+    setState(() {
+      _plants[idx] = updatedPlant;
+    });
+    await _persistPlants();
+  }
+
   Future<void> _openPlantDetail(SolagrowPlantRecord plant) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => SolagrowPlantDetailPage(
+      buildSolaterraPageRoute(
+        SolagrowPlantDetailPage(
           plant: plant,
           allHarvests: _harvests,
           onLogGrowth: _logGrowthForPlant,
@@ -600,6 +617,7 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
             return idx >= 0 && idx < _plants.length ? _plants[idx] : null;
           },
           onDeletePlant: _confirmDeletePlant,
+          onSaveJournalEntry: _savePhotoJournalEntry,
         ),
       ),
     );
@@ -609,15 +627,33 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solagrow);
+
     return Scaffold(
-      backgroundColor: _cream,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: _cream,
-        foregroundColor: _forestGreen,
+        backgroundColor: Colors.transparent,
+        foregroundColor: palette.primary,
         elevation: 0,
-        title: const Text(
-          'SOLAGROW',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Row(
+          children: [
+            SolaterraShapedLogo(
+              assetPath: palette.assetPath,
+              width: 30,
+              height: 30,
+              shadowColor: palette.primary,
+              shadowOpacity: 0.24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'SOLAGROW',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: palette.primary,
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
@@ -628,116 +664,133 @@ class _SolagrowRedesignPageState extends State<SolagrowRedesignPage> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: _forestGreen))
-          : RefreshIndicator(
-              color: _forestGreen,
-              onRefresh: _loadAll,
-              child: ListView(
-                key: const Key('solagrow_list'),
-                padding: const EdgeInsets.fromLTRB(18, 6, 18, 32),
-                children: [
-                  _buildHeaderSummary(),
-                  const SizedBox(height: 18),
-                  Row(
+      body: SolaterraGlassBackground(
+        palette: palette,
+        child: SafeArea(
+          child: _isLoading
+              ? Center(child: CircularProgressIndicator(color: palette.primary))
+              : RefreshIndicator(
+                  color: palette.primary,
+                  onRefresh: _loadAll,
+                  child: ListView(
+                    key: const Key('solagrow_list'),
+                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 32),
                     children: [
-                      const Expanded(
-                        child: Text(
-                          'Tanaman Saya',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: _forestGreen,
+                      _buildHeaderSummary(),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Tanaman Saya',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: palette.primary,
+                              ),
+                            ),
                           ),
+                          TextButton.icon(
+                            key: const Key('solagrow_add_button'),
+                            onPressed: () => _showAddOrEditPlantDialog(),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Tambah'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: palette.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_plants.isEmpty)
+                        _buildEmptyMyPlants()
+                      else
+                        for (var i = 0; i < _plants.length; i++)
+                          _buildMyPlantCard(_plants[i], i),
+                      if (_plants.isNotEmpty) ...[
+                        const SizedBox(height: 18),
+                        SolagrowPhotoJournalSection(
+                          plants: _plants,
+                          onEntrySaved: _savePhotoJournalEntry,
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      Text(
+                        'Jelajahi Komoditas',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: palette.primary,
                         ),
                       ),
-                      TextButton.icon(
-                        key: const Key('solagrow_add_button'),
-                        onPressed: () => _showAddOrEditPlantDialog(),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Tambah'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: _forestGreen,
+                      const SizedBox(height: 3),
+                      const Text(
+                        'Tambahkan salah satu dari 7 komoditas standar SOLATERRA ke kebun Anda.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 196,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: SolaterraCropCatalog.all.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (_, index) {
+                            final crop = SolaterraCropCatalog.all[index];
+                            return _buildExploreCropCard(crop);
+                          },
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  if (_plants.isEmpty)
-                    _buildEmptyMyPlants()
-                  else
-                    for (var i = 0; i < _plants.length; i++)
-                      _buildMyPlantCard(_plants[i], i),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Jelajahi Komoditas',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: _forestGreen,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  const Text(
-                    'Tambahkan salah satu dari 7 komoditas standar SOLATERRA ke kebun Anda.',
-                    style: TextStyle(fontSize: 12, color: Colors.black54),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 196,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: SolaterraCropCatalog.all.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (_, index) {
-                        final crop = SolaterraCropCatalog.all[index];
-                        return _buildExploreCropCard(crop);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+        ),
+      ),
     );
   }
 
   Widget _buildHeaderSummary() {
+    final palette = SolaterraModulePalette.of(SolaterraModuleId.solagrow);
     final totalMeasurements = _plants.fold<int>(
       0,
       (sum, p) => sum + p.history.length,
     );
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_forestGreen, Color(0xFF1A3E2B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
+    final totalJournals = _plants.fold<int>(
+      0,
+      (sum, p) => sum + p.photoJournal.length,
+    );
+    return SolaterraGlassCard(
+      accentColor: palette.primary,
+      gradientColors: palette.cardGradient,
       child: Row(
         children: [
-          const Icon(Icons.eco_rounded, color: Color(0xFFA7F3D0), size: 32),
+          SolaterraShapedLogo(
+            assetPath: palette.assetPath,
+            width: 44,
+            height: 44,
+            shadowColor: palette.primary,
+            shadowOpacity: 0.25,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Pelaksanaan & Pencatatan Budidaya',
+                Text(
+                  'Pelaksanaan & Smart Photo Journal',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: palette.primary,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${_plants.length} tanaman dipantau • $totalMeasurements catatan pertumbuhan aktual',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
+                  '${_plants.length} tanaman • $totalMeasurements catat tinggi • $totalJournals foto jurnal',
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
